@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Upload, FileText, Check, AlertCircle, Shield, Award, Building, User, X, Eye, Download } from 'lucide-react';
 
 const DocumentsStep = ({ data = {}, updateData, onSubmit }) => {
-  console.log(data);
+  
   // Transform array data into object format
   const transformedData = Array.isArray(data) ? data.reduce((acc, doc) => {
     if (doc && doc.fileName) {
@@ -17,7 +17,7 @@ const DocumentsStep = ({ data = {}, updateData, onSubmit }) => {
 
   // Use transformed data throughout the component
   const documentData = transformedData;
-  console.log(documentData)
+  
   const [draggedOver, setDraggedOver] = useState(null);
   const [focusedDoc, setFocusedDoc] = useState(null);
 
@@ -104,17 +104,17 @@ const DocumentsStep = ({ data = {}, updateData, onSubmit }) => {
     required = false, 
     acceptedFormats = '.pdf,.jpg,.jpeg,' 
   }) => {
-    console.log(type);
-    console.log(documentData)
+    
+    
     const file = documentData[type];
-    console.log(documentData[type]);
+    
     // Check if file exists - it could be a File object or a string/object representing an uploaded document
      const hasFile = file && (
       file instanceof File || 
       (typeof file === 'object' && file !== null && (file.fileData || file.name)) || 
       typeof file === 'string'
     );
-    console.log(hasFile);
+    
     const IconComponent = getDocumentIcon(type);
     const color = getDocumentColor(type);
     const isDragged = draggedOver === type;
@@ -161,7 +161,7 @@ const DocumentsStep = ({ data = {}, updateData, onSubmit }) => {
         <div className="relative text-center">
           {/* Document Icon */}
           <div className="flex items-center justify-center mb-4 sm:mb-6">
-            {console.log(hasFile)}
+            
             {hasFile ? (
               <div className={`relative w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-green-400 to-green-600 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform rotate-3 group-hover:rotate-0 transition-all duration-300`}>
                 <Check className="w-6 h-6 sm:w-8 sm:h-8 text-white" />

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const baseUrl = import.meta.env.VITE_BASE_URL;
+export const baseUrl = (import.meta.env.VITE_BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
 
 // Create axios instance
 const axiosInstance = axios.create({
@@ -28,6 +28,7 @@ export const setAuthFunctions = (functions) => {
 // Request interceptor to add access token and handle content types
 axiosInstance.interceptors.request.use(
   (config) => {
+    if(["/auth/refresh-token","/auth/logout","/auth/logout-all","/auth/reset"].includes(config.url)) config.headers["X-Requested-With"]="XMLHttpRequest";
     // Skip adding Authorization header for refresh-token endpoint
     // Refresh token endpoint should use cookies/refresh token, not access token
     const isRefreshTokenRequest = config.url?.includes('/auth/refresh-token');
@@ -65,13 +66,13 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
 
     // Skip token refresh for auth endpoints (login, refresh-token, logout)
-    const isAuthEndpoint = originalRequest?.url?.includes('/auth/login') || 
+    const isAuthEndpoint = originalRequest?.url?.includes('/auth/me') || originalRequest?.url?.includes('/auth/login') || 
                           originalRequest?.url?.includes('/auth/refresh-token') ||
                           originalRequest?.url?.includes('/auth/logout');
 
     // If this is a refresh token request that failed, don't retry - just reject
     if (originalRequest?.url?.includes('/auth/refresh-token')) {
-      console.error('Refresh token request failed:', error.response?.status, error.response?.data);
+      console.warn("Request failed");
       // Don't logout here - let the refreshToken function handle it
       return Promise.reject(error);
     }
@@ -83,6 +84,7 @@ axiosInstance.interceptors.response.use(
           failedQueue.push({ resolve, reject });
         })
           .then(token => {
+            originalRequest._retry = true;
             originalRequest.headers.Authorization = `Bearer ${token}`;
             originalRequest._tokenSet = true; // Prevent interceptor from overwriting
             return axiosInstance(originalRequest);
@@ -96,11 +98,11 @@ axiosInstance.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        console.log('Access token expired, attempting to refresh...');
+        
         const newAccessToken = await authFunctions.refreshToken();
         
         if (newAccessToken) {
-          console.log('Token refreshed successfully, retrying original request');
+          
           
           // Update auth functions to use the new token immediately
           // This ensures getAccessToken() returns the latest token
@@ -134,7 +136,7 @@ axiosInstance.interceptors.response.use(
           return Promise.reject(error);
         }
       } catch (refreshError) {
-        console.error('Token refresh failed:', refreshError);
+        console.warn("Request failed");
         // Reject all queued requests
         failedQueue.forEach(({ reject }) => reject(refreshError));
         failedQueue = [];
@@ -147,7 +149,7 @@ axiosInstance.interceptors.response.use(
     // For 401 errors on auth endpoints or if retry already attempted, don't try to refresh
     if (error.response?.status === 401 && (isAuthEndpoint || originalRequest._retry)) {
       // Don't logout for login failures
-      if (!originalRequest?.url?.includes('/auth/login')) {
+      if (!isAuthEndpoint) {
         // Only logout if this is not a refresh token request (refresh token handles its own logout)
         if (!originalRequest?.url?.includes('/auth/refresh-token')) {
           authFunctions.logout();

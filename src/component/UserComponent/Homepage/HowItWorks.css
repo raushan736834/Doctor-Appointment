@@ -1,0 +1,240 @@
+﻿/* ============================================================
+   HeyDoctor – How It Works Timeline
+   ============================================================ */
+
+/* ── Entrance keyframes ── */
+@keyframes stepFadeUp {
+  from { opacity: 0; transform: translateY(30px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0)    scale(1);    }
+}
+
+@keyframes popIn {
+  0%   { transform: scale(0);   }
+  70%  { transform: scale(1.2); }
+  100% { transform: scale(1);   }
+}
+
+@keyframes headerWordUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Section ── */
+.hiw-section {
+  background: #f8fafc;
+  padding: 100px 0;
+  overflow: hidden;
+}
+
+.hiw-container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 24px;
+  text-align: center;
+}
+
+/* ── Header ── */
+.hiw-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #14b8a6;
+  margin-bottom: 16px;
+  font-family: 'Inter', sans-serif;
+}
+
+.hiw-title {
+  font-size: 42px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  margin: 0 0 64px;
+  font-family: 'Inter', sans-serif;
+  line-height: 1.1;
+}
+
+.hiw-title-word {
+  display: inline-block;
+  opacity: 0;
+  animation: headerWordUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hiw-title-word:nth-child(1) { animation-delay: 0.0s; }
+.hiw-title-word:nth-child(2) { animation-delay: 0.1s; }
+.hiw-title-word:nth-child(3) { animation-delay: 0.2s; }
+
+/* ── Timeline wrapper ── */
+.hiw-timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+}
+
+/* ── Animated SVG connecting line ── */
+.hiw-line-svg {
+  position: absolute;
+  top: 40px;           /* vertical center of 80px icon */
+  left: 15%;
+  right: 15%;
+  width: 70%;
+  height: 2px;
+  overflow: visible;
+  z-index: 0;
+  pointer-events: none;
+}
+.hiw-line-path {
+  stroke: #e2e8f0;
+  stroke-width: 2;
+  stroke-dasharray: 8 4;
+  fill: none;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1.5s linear;
+}
+/* Before visible: hide line */
+.hiw-line-path.line-hidden {
+  stroke-dashoffset: 600; /* large value to hide */
+}
+/* When section in view: animate to 0 */
+.hiw-line-path.line-visible {
+  stroke-dashoffset: 0;
+}
+
+/* ── Each step ── */
+.hiw-step {
+  flex: 1;
+  max-width: 280px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  cursor: default;
+}
+.hiw-step.is-visible {
+  animation: stepFadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.hiw-step:nth-child(1) { animation-delay: 0.0s; }
+.hiw-step:nth-child(2) { animation-delay: 0.2s; }
+.hiw-step:nth-child(3) { animation-delay: 0.4s; }
+
+/* ── Icon wrapper ── */
+.hiw-icon-wrap {
+  width: 80px;
+  height: 80px;
+  background: #ffffff;
+  border-radius: 24px;
+  border: 2px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  position: relative;
+  transition: border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              transform   0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow  0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hiw-step:hover .hiw-icon-wrap {
+  border-color: #14b8a6;
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(20, 184, 166, 0.12);
+}
+
+/* ── Icon ── */
+.hiw-icon {
+  color: #64748b;
+  transition: color 0.3s ease;
+}
+.hiw-step:hover .hiw-icon {
+  color: #14b8a6;
+}
+
+/* ── Number badge ── */
+.hiw-badge {
+  position: absolute;
+  bottom: -10px;
+  right: -10px;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, #14b8a6, #0d9488);
+  color: #ffffff;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+  font-family: 'Inter', sans-serif;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* Pop-in only once visible */
+.hiw-step.is-visible .hiw-badge {
+  animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: inherit; /* picks up step delay */
+}
+.hiw-step:hover .hiw-badge {
+  transform: scale(1.1);
+}
+
+/* ── Text ── */
+.hiw-step-title {
+  margin-top: 28px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+  font-family: 'Inter', sans-serif;
+}
+
+.hiw-step-desc {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 400;
+  color: #64748b;
+  line-height: 1.7;
+  max-width: 240px;
+  margin-left: auto;
+  margin-right: auto;
+  font-family: 'Inter', sans-serif;
+}
+
+/* ── Responsive ── */
+@media (max-width: 767px) {
+  .hiw-section  { padding: 60px 0; }
+  .hiw-title    { font-size: 32px; margin-bottom: 48px; }
+
+  .hiw-timeline {
+    flex-direction: column;
+    gap: 48px;
+    align-items: flex-start;
+  }
+
+  /* Vertical connecting line */
+  .hiw-line-svg {
+    top: 0;
+    bottom: 0;
+    left: 39px;
+    right: auto;
+    width: 2px;
+    height: 100%;
+  }
+  .hiw-line-path {
+    /* vertical SVG — drawn in JSX on mobile */
+  }
+
+  .hiw-step {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    text-align: left;
+    max-width: 100%;
+    width: 100%;
+  }
+  .hiw-step-title { margin-top: 0; }
+  .hiw-step-desc  { margin-left: 0; }
+
+  .hiw-icon-wrap {
+    flex-shrink: 0;
+  }
+}

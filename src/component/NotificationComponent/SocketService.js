@@ -1,3 +1,4 @@
+import { baseUrl } from '../../config/axiosConfig';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
@@ -19,7 +20,7 @@ class WebSocketService {
     this.userEmail = userEmail;
 
     // WebSocket URL - update based on your backend configuration
-    const url = "http://localhost:8080/ws";
+    const url = `${baseUrl}/ws`;
 
     // Create STOMP client
     this.client = new Client({
@@ -50,7 +51,7 @@ class WebSocketService {
               const notification = JSON.parse(message.body);
               onNotificationReceived(notification);
             } catch (error) {
-              console.error('Error parsing notification:', error);
+              console.warn("Request failed");
             }
           },
           {
@@ -71,33 +72,33 @@ class WebSocketService {
 
       // Error callback
       onStompError: (frame) => {
-        console.error('STOMP error:', frame.headers['message']);
-        console.error('Details:', frame.body);
+        console.warn("Request failed");
+        console.warn("Request failed");
         this.connected = false;
 
         // Handle authentication errors
         if (frame.headers['message']?.includes('Authentication') || 
             frame.headers['message']?.includes('Unauthorized')) {
-          console.log('WebSocket authentication failed, token may be expired');
+          
           // Trigger token refresh or logout
         }
 
         // Implement reconnect logic
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
           this.reconnectAttempts++;
-          console.log(`Reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts}`);
+          
         }
       },
 
       // Web socket close callback
       onWebSocketClose: (event) => {
-        console.log('WebSocket connection closed:', event.reason || 'Unknown reason');
+        
         this.connected = false;
       },
 
       // Web socket error callback
       onWebSocketError: (error) => {
-        console.error('WebSocket error:', error);
+        console.warn("Request failed");
         this.connected = false;
       },
     });

@@ -34,7 +34,7 @@ const UserProfile = () => {
   const fetchUserData = async () => {
     try {
       const response = await api.get(`/user/${email}`);
-      console.log(response);
+      
       const fullName = response.data.fullName;
       const [first, last] = fullName.split(" ");
       setFirstName(first);

@@ -1,3 +1,4 @@
+import useSpecializations from "../../hooks/useSpecializations";
 import { useState, useRef, useEffect } from "react";
 import {
   User,
@@ -17,61 +18,30 @@ import {
 import { Formik, Field, Form, ErrorMessage, FieldArray } from "formik";
 import * as Yup from "yup";
 import { useApiService } from "../../hooks/useAuthWithAxios";
-// Mock hooks for demonstration
 
-function uuid() {
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
+const currentYear = new Date().getFullYear();
+const years = Array.from({length:currentYear-1899}, (_,i)=>currentYear-i);
+const weekdays = ["MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY"];
+
+function normalize(profile) {
+  if (!profile?.personalInfo) throw new Error("Missing doctor profile");
+  const clinic = profile.clinicInfos;
+  const hours = weekdays.map(days => {
+    const h = clinic?.operatingHours?.find(item => item.days === days);
+    return { days, open:h?.open || "", close:h?.close || "",
+      isClosedToday:h?.isClosedToday ?? !h };
   });
+  return {...profile, clinicInfos:{...clinic, operatingHours:hours}};
 }
 
-const DoctorPersonalInfo = () => {
-  const [activeSection, setActiveSection] = useState("personal");
-  const [fetchData, setFetchData] = useState({});
-  const [successMsg, setSuccessMsg] = useState("");
-  const [isOperatingHoursExpanded, setIsOperatingHoursExpanded] =
-    useState(true);
-  const currentYear = new Date().getFullYear();
-  const years = Array.from(new Array(60), (val, index) => currentYear - index);
-  const api = useApiService();
-
-  const fetchDoctorData = async () => {
-    try {
-      const response = await api.get("/api/doctors/getDoctorDetails");
-      if (response?.success) {
-        // Normalize backend shapes to the form components' expected shapes
-        const raw = response?.data?.data || {};
-        const normalized = { ...raw };
-
-        // If backend returns education wrapped as { doctorEducation: [...] }, unwrap it.
-        if (normalized.education && normalized.education.doctorEducation) {
-          normalized.education = normalized.education.doctorEducation;
-        }
-
-        // Ensure documents is always an object (not undefined or null)
-        if (!normalized.documents || typeof normalized.documents !== "object") {
-          normalized.documents = {};
-        }
-
-        setFetchData(normalized);
-      } else {
-        setFetchData({});
-      }
-    } catch (error) {
-      console.error("Error fetching doctor data:", error);
-      setFetchData({});
-    }
-  };
-
-  useEffect(() => {
-    fetchDoctorData();
-  }, []);
-  console.log(fetchData);
+function photoURL(raw) {
+  if (!raw || raw.startsWith("data:")) return raw;
+  const format = raw.startsWith("iVBOR") ? "png" : raw.startsWith("R0lG") ? "gif" : "jpeg";
+  return "data:image/" + format + ";base64," + raw;
+}
 
   // Personal Info Form
-  const PersonalInfoSection = () => {
+  const PersonalInfoSection = ({fetchData, save}) => {
     const fileInputRef = useRef(null);
     const [imagePreview, setImagePreview] = useState(
       fetchData?.personalInfo?.profileImage || ""
@@ -87,20 +57,20 @@ const DoctorPersonalInfo = () => {
           phone: fetchData?.personalInfo?.phone || "",
           email: fetchData?.personalInfo?.email || "",
           dob: fetchData?.personalInfo?.dob || "",
-          gender: fetchData?.personalInfo?.gender || "",
+          gender: fetchData?.personalInfo?.gender?.toLowerCase() || "",
           address: fetchData?.personalInfo?.address || "",
           city: fetchData?.personalInfo?.city || "",
           state: fetchData?.personalInfo?.state || "",
           pincode: fetchData?.personalInfo?.pincode || "",
         }}
         validationSchema={Yup.object({
-          profileImage: Yup.string().required("Profile photo is required"),
+
           firstName: Yup.string().required("Required"),
           lastName: Yup.string().required("Required"),
           phone: Yup.string()
             .required("Required")
             .matches(/^\d{10}$/, "Phone must be 10 digits"),
-          email: Yup.string().email("Invalid email").required("Required"),
+
           dob: Yup.date().required("Required"),
           gender: Yup.string().required("Required"),
           address: Yup.string().required("Required"),
@@ -110,27 +80,14 @@ const DoctorPersonalInfo = () => {
             .required("Required")
             .matches(/^\d{6}$/, "Pincode must be 6 digits"),
         })}
-        onSubmit={async (values, actions) => {
-          try {
-            const response = await api.put(
-              "/api/doctors/updatePersonalInfo",
-              values
-            );
-            setSuccessMsg("Personal information updated successfully!");
-            setTimeout(() => setSuccessMsg(""), 3000);
-          } catch (err) {
-            console.error(err);
-          } finally {
-            actions.setSubmitting(false);
-          }
-        }}
+        onSubmit={save("updatePersonalInfo")}
       >
         {({ isSubmitting, values, setFieldValue }) => {
           const handleFileChange = (event) => {
             const file = event.target.files[0];
             if (file) {
               // Validate file type
-              if (!file.type.startsWith("image/")) {
+              if (!["image/jpeg","image/png","image/gif"].includes(file.type)) {
                 alert("Please select an image file");
                 return;
               }
@@ -142,7 +99,7 @@ const DoctorPersonalInfo = () => {
               }
 
               const reader = new FileReader();
-              reader.onloadend = () => {
+              reader.onload = () => {
                 const base64String = reader.result;
                 setImagePreview(base64String);
                 setFieldValue("profileImage", base64String);
@@ -179,10 +136,7 @@ const DoctorPersonalInfo = () => {
                       <div className="w-32 h-32 rounded-full overflow-hidden bg-gray-100 border-4 border-white shadow-lg">
                         {imagePreview || values.profileImage ? (
                           <img
-                            src={
-                              `data:image/jpeg;base64,${imagePreview}` ||
-                              `data:image/jpeg;base64,${values.profileImage}`
-                            }
+                            src={photoURL(imagePreview || values.profileImage)}
                             alt="Profile"
                             className="w-full h-full object-cover"
                           />
@@ -210,27 +164,12 @@ const DoctorPersonalInfo = () => {
                           Profile Photo
                         </label>
                         <div className="flex flex-wrap gap-3">
-                          {(imagePreview || values.profileImage) ? (
-                            <button
-                              type="button"
-                              onClick={() => fileInputRef.current?.click()}
-                              className="flex items-center gap-2 px-4 py-3 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 rounded-lg transition-all font-medium"
-                            >
-                              <Camera className="h-5 w-5" />
-                              <span>Change Photo</span>
-                            </button>
-                          ) :
-                          (<label className="flex items-center gap-2 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-600 hover:text-blue-700 border border-blue-200 rounded-lg cursor-pointer transition-all font-medium">
+                          <label className="flex items-center gap-2 px-4 py-3 bg-blue-50 text-blue-600 rounded-lg cursor-pointer">
                             <Camera className="h-5 w-5" />
-                            <span>Choose Photo</span>
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/*"
-                              onChange={handleFileChange}
-                              className="hidden"
-                            />
-                          </label>)}
+                            {imagePreview ? "Change Photo" : "Choose Photo"}
+                            <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/gif"
+                              onChange={handleFileChange} className="hidden" />
+                          </label>
                         </div>
                         <p className="text-xs text-gray-500 mt-2">
                           Supported formats: JPG, PNG, GIF (Max 5MB)
@@ -314,7 +253,7 @@ const DoctorPersonalInfo = () => {
                         Email
                       </label>
                       <Field
-                        name="email"
+                        name="email" readOnly
                         type="email"
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         placeholder="Email address"
@@ -474,7 +413,10 @@ const DoctorPersonalInfo = () => {
   };
 
   // Professional Info Section
-  const ProfessionalInfoSection = () => (
+  const ProfessionalInfoSection = ({fetchData, save}) => {
+    const {names,error}=useSpecializations();
+    const current=fetchData.professionalInfo?.specialization;
+    return (
     <Formik
       enableReinitialize={true}
       initialValues={{
@@ -489,29 +431,16 @@ const DoctorPersonalInfo = () => {
         languageKnown: fetchData?.professionalInfo?.languageKnown || "",
       }}
       validationSchema={Yup.object({
-        medicalLicenseNumber: Yup.string().required("Required"),
+
         yearOfExp: Yup.string().required("Required"),
         specialization: Yup.string().required("Required"),
         consultationFees: Yup.number()
           .required("Required")
-          .positive("Must be positive"),
+          .integer("Use whole rupees").positive("Must be positive"),
         currentHospital: Yup.string().required("Required"),
         medicalCouncil: Yup.string().required("Required"),
       })}
-      onSubmit={async (values, actions) => {
-        try {
-          const response = await api.put(
-            "/api/doctors/updateProfessionalInfo",
-            values
-          );
-          setSuccessMsg("Professional information updated successfully!");
-          setTimeout(() => setSuccessMsg(""), 3000);
-        } catch (err) {
-          console.error(err);
-        } finally {
-          actions.setSubmitting(false);
-        }
-      }}
+      onSubmit={save("updateProfessionalInfo")}
     >
       {({ isSubmitting }) => (
         <Form>
@@ -532,7 +461,7 @@ const DoctorPersonalInfo = () => {
                     Medical License Number
                   </label>
                   <Field
-                    name="medicalLicenseNumber"
+                    name="medicalLicenseNumber" readOnly
                     type="text"
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     placeholder="Enter license number"
@@ -573,6 +502,8 @@ const DoctorPersonalInfo = () => {
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="">Select experience</option>
+                    {fetchData.professionalInfo?.yearOfExp && !["0-1","1-2","2-5","5-10","10+"].includes(fetchData.professionalInfo.yearOfExp) &&
+                      <option value={fetchData.professionalInfo.yearOfExp}>{fetchData.professionalInfo.yearOfExp}</option>}
                     <option value="0-1">0-1 years</option>
                     <option value="1-2">1-2 years</option>
                     <option value="2-5">2-5 years</option>
@@ -609,12 +540,12 @@ const DoctorPersonalInfo = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Specialization
                   </label>
-                  <Field
-                    name="specialization"
-                    type="text"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="e.g., Cardiology"
-                  />
+                  <Field as="select" name="specialization" className="w-full p-3 border rounded-xl">
+                    <option value="">Select specialization</option>
+                    {current && !names.includes(current) && <option value={current}>{current} (current)</option>}
+                    {names.map(name=><option key={name} value={name}>{name}</option>)}
+                  </Field>
+                  {error && <p role="alert">Could not load other specializations.</p>}
                   <ErrorMessage
                     name="specialization"
                     component="div"
@@ -694,8 +625,10 @@ const DoctorPersonalInfo = () => {
     </Formik>
   );
 
+  };
+
   // Education Section
-  const EducationSection = () => (
+  const EducationSection = ({fetchData, save}) => (
     <Formik
       enableReinitialize={true}
       initialValues={{
@@ -717,20 +650,7 @@ const DoctorPersonalInfo = () => {
           )
           .min(1, "At least one education is required"),
       })}
-      onSubmit={async (values, actions) => {
-        try {
-          const response = await api.put(
-            "/api/doctors/updateEducation",
-            values
-          );
-          setSuccessMsg("Education information updated successfully!");
-          setTimeout(() => setSuccessMsg(""), 3000);
-        } catch (err) {
-          console.error(err);
-        } finally {
-          actions.setSubmitting(false);
-        }
-      }}
+      onSubmit={save("updateEducation")}
     >
       {({ isSubmitting, values }) => (
         <Form>
@@ -877,7 +797,9 @@ const DoctorPersonalInfo = () => {
   );
 
   // Clinic Info Section
-  const ClinicInfoSection = () => (
+  const ClinicInfoSection = ({fetchData, save}) => {
+    const [isOperatingHoursExpanded, setIsOperatingHoursExpanded] = useState(true);
+    return (
     <Formik
       enableReinitialize={true}
       initialValues={{
@@ -892,50 +814,7 @@ const DoctorPersonalInfo = () => {
         clinicPincode: fetchData?.clinicInfos?.clinicPincode || "",
         consultationDuration:
           fetchData?.clinicInfos?.consultationDuration || "",
-        operatingHours: fetchData?.clinicInfos?.operatingHours || [
-          {
-            days: "MONDAY",
-            open: "09:00",
-            close: "17:00",
-            isClosedToday: false,
-          },
-          {
-            days: "TUESDAY",
-            open: "09:00",
-            close: "17:00",
-            isClosedToday: false,
-          },
-          {
-            days: "WEDNESDAY",
-            open: "09:00",
-            close: "17:00",
-            isClosedToday: false,
-          },
-          {
-            days: "THURSDAY",
-            open: "09:00",
-            close: "17:00",
-            isClosedToday: false,
-          },
-          {
-            days: "FRIDAY",
-            open: "09:00",
-            close: "17:00",
-            isClosedToday: false,
-          },
-          {
-            days: "SATURDAY",
-            open: "09:00",
-            close: "14:00",
-            isClosedToday: false,
-          },
-          {
-            days: "SUNDAY",
-            open: "10:00",
-            close: "16:00",
-            isClosedToday: true,
-          },
-        ],
+        operatingHours: fetchData.clinicInfos.operatingHours,
       }}
       validationSchema={Yup.object({
         clinicName: Yup.string().required("Required"),
@@ -953,22 +832,9 @@ const DoctorPersonalInfo = () => {
         clinicPincode: Yup.string()
           .required("Required")
           .matches(/^\d{6}$/, "Pincode must be 6 digits"),
-        consultationDuration: Yup.number().required("Required").positive(),
+        consultationDuration: Yup.number().required("Required").integer().min(1).max(1440),
       })}
-      onSubmit={async (values, actions) => {
-        try {
-          const response = await api.put(
-            "/api/doctors/updateClinicInfo",
-            values
-          );
-          setSuccessMsg("Clinic information updated successfully!");
-          setTimeout(() => setSuccessMsg(""), 3000);
-        } catch (err) {
-          console.error(err);
-        } finally {
-          actions.setSubmitting(false);
-        }
-      }}
+      onSubmit={save("updateClinicInfo")}
     >
       {({ isSubmitting, values, setFieldValue }) => (
         <Form>
@@ -1012,6 +878,8 @@ const DoctorPersonalInfo = () => {
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="">Select type</option>
+                    {fetchData.clinicInfos.clinicType && !["General Clinic","Specialty Clinic","Multi-Specialty Clinic","Hospital"].includes(fetchData.clinicInfos.clinicType) &&
+                      <option value={fetchData.clinicInfos.clinicType}>{fetchData.clinicInfos.clinicType}</option>}
                     <option value="General Clinic">General Clinic</option>
                     <option value="Specialty Clinic">Specialty Clinic</option>
                     <option value="Multi-Specialty Clinic">
@@ -1334,16 +1202,93 @@ const DoctorPersonalInfo = () => {
     </Formik>
   );
 
+  };
+
+const DoctorPersonalInfo = () => {
+  const api = useApiService();
+  const [activeSection, select] = useState("personal");
+  const [fetchData, setProfile] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [notice, setNotice] = useState(null);
+  const [reviews,setReviews]=useState([]);
+  useEffect(()=>{
+    let current=true;
+    api.get("/api/doctors/credential-reviews").then(({data})=>{
+      if(current&&Array.isArray(data))setReviews(data);
+    }).catch(()=>{if(current)setReviews(null)});
+    return ()=>{current=false};
+  },[api,attempt]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoadFailed(false);
+    api.get("/api/doctors/getDoctorDetails").then(response => {
+      if (!response?.success) throw new Error();
+      if (active) setProfile(normalize(response.data));
+    }).catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
+  }, [api, attempt]);
+
+  const setActiveSection = section => {
+    if (saving) return;
+    select(section);
+    setNotice(null);
+  };
+
+  const save = endpoint => async values => {
+    if (saving) return;
+    const section = {
+      updatePersonalInfo:"personalInfo", updateProfessionalInfo:"professionalInfo",
+      updateEducation:"education", updateClinicInfo:"clinicInfos"
+    }[endpoint];
+    const body = {...values};
+    if (section === "personalInfo") {
+      delete body.email;
+      if (body.profileImage === (fetchData.personalInfo.profileImage || "")) delete body.profileImage;
+      else body.profileImage = body.profileImage.split(",").pop();
+    }
+    if (section === "professionalInfo") delete body.medicalLicenseNumber;
+    if (section === "clinicInfos") {
+      const invalid = body.operatingHours.find(h => !h.isClosedToday && (!h.open || !h.close || h.open >= h.close));
+      if (invalid) {
+        setNotice({error:true, message:"Check opening and closing times for " + invalid.days});
+        return;
+      }
+      body.operatingHours = body.operatingHours.map(h => ({...h,open:h.open || null,close:h.close || null}));
+    }
+    setNotice(null);
+    setSaving(true);
+    try {
+      const result = await api.put("/api/doctors/" + endpoint, body);
+      if (!result?.success) throw new Error();
+      if(result.data?.pendingReview){setProfile(null);retry(n=>n+1)}
+      else setProfile(old => normalize({...old, [section]:section === "education" ? body.education : {...old[section],...body}}));
+      setNotice({message:result.message || "Changes saved"});
+    } catch (error) {
+      const message = error.status === 400 ? "Check the entered details and remove duplicate qualifications."
+        : error.status === 403 ? "This account cannot edit the profile."
+        : "Could not save changes. Please try again.";
+      setNotice({error:true,message});
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loadFailed) return <p role="alert">Could not load your profile. <button onClick={()=>retry(attempt+1)}>Retry</button></p>;
+  if (!fetchData) return <p role="status">Loading profile…</p>;
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto">
-        {/* Success Message */}
-        {successMsg && (
-          <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="text-green-700 text-sm font-medium">{successMsg}</p>
-          </div>
-        )}
+        {notice && <p role={notice.error ? "alert" : "status"}
+          className={notice.error ? "p-4 text-red-700" : "p-4 text-green-700"}>{notice.message}</p>}
 
+        {reviews===null&&<p>Credential review history unavailable.</p>}
+        {reviews?.length>0&&<details className="p-3 bg-white mb-3"><summary>Credential review history</summary>
+          {reviews.map(r=><p key={r.id}>{r.section} · {r.decision} · {new Date(r.submittedAt).toLocaleDateString()} {r.reason}</p>)}
+        </details>}
+        {["professional","education"].includes(activeSection)&&<p className="mb-3 p-3 bg-blue-50">Changes to credentials require admin approval. Fees and other ordinary settings update immediately.</p>}
         {/* Navigation Tabs */}
         <div className="bg-white rounded-lg shadow-sm mb-6 overflow-hidden">
           <div className="block md:flex md:flex-wrap border-b border-gray-200">
@@ -1395,12 +1340,12 @@ const DoctorPersonalInfo = () => {
         </div>
 
         {/* Content Sections */}
-        <div className="space-y-6">
-          {activeSection === "personal" && <PersonalInfoSection />}
-          {activeSection === "professional" && <ProfessionalInfoSection />}
-          {activeSection === "education" && <EducationSection />}
-          {activeSection === "clinic" && <ClinicInfoSection />}
-        </div>
+        <fieldset disabled={saving} className="space-y-6">
+          {activeSection === "personal" && <PersonalInfoSection fetchData={fetchData} save={save} />}
+          {activeSection === "professional" && <ProfessionalInfoSection fetchData={fetchData} save={save} />}
+          {activeSection === "education" && <EducationSection fetchData={fetchData} save={save} />}
+          {activeSection === "clinic" && <ClinicInfoSection fetchData={fetchData} save={save} />}
+        </fieldset>
       </div>
     </div>
   );

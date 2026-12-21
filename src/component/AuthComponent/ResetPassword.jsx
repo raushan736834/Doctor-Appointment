@@ -27,10 +27,10 @@ const ResetPassword = ({ email }) => {
           }}
           validationSchema={Yup.object({
             password: Yup.string()
-              .min(6, "Must be 6 characters or more")
+              .min(8, "Must be 8 characters or more")
               .required("Required"),
             confirm_pass: Yup.string()
-              .min(6, "Must be 6 characters or more")
+              .min(8, "Must be 8 characters or more")
               .oneOf([Yup.ref("password"), null], "Passwords must match")
               .required("Required"),
           })}
@@ -42,7 +42,7 @@ const ResetPassword = ({ email }) => {
                 email,
               };
               const response = await api.post(RESET_URL, userData);
-              console.log(response.data);
+              
               alert("Password Change Successfully");
               setSuccess(true);
               actions.resetForm();
@@ -63,10 +63,7 @@ const ResetPassword = ({ email }) => {
                 // Other errors
                 setErrMsg("Registration Failed");
               }
-              console.error(
-                "Error details:",
-                err.response?.data || err.message || err
-              );
+              console.warn("Request failed");
               errRef.current.focus();
             } finally {
               actions.setSubmitting(false);

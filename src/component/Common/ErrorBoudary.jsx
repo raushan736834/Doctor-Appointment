@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component {
     });
     
     // Log to error reporting service
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    console.warn("Request failed");
     
     // You can also log the error to an error reporting service here
     // logErrorToService(error, errorInfo);

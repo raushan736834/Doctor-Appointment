@@ -1,44 +1,167 @@
-import React, { useState } from "react";
-import { Search, MapPin, Stethoscope, Navigation, AlertCircle } from "lucide-react";
+import React, { useState, useEffect,useRef } from "react";
+import {
+  Search, MapPin, Stethoscope, Navigation, AlertCircle, ChevronDown, Check, Locate
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApiService } from "../../../hooks/useAuthWithAxios";
+import CapsuleSVG from "../CapsuleSVG";
+import heroBg from "../../../assets/img/background image.webp";
+import "./Banner.css";
 
-const SEARCH_URL = "api/public/searchByCityAndSpecialist";
-const NEARBY_URL = "api/public/nearby";
-
+const SEARCH_URL  = "api/public/searchByCityAndSpecialist";
+const NEARBY_URL  = "api/public/nearby";
 const GEO = { IDLE: "idle", REQUESTING: "requesting", DETECTED: "detected", DENIED: "denied", ERROR: "error" };
 
+/* ── Custom Dropdown Component ── */
+const CustomDropdown = ({ icon: Icon, placeholder, value, options, onChange, isOpen, onToggle, disabled }) => {
+  const [search, setSearch] = useState("");
+  const [openUpwards, setOpenUpwards] = useState(false);
+  const dropdownRef = useRef(null);
+  
+  // Close on Escape and measure space
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    // Check available space
+    if (dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      // If there's less than 300px below and more space above, open upwards
+      if (spaceBelow < 300 && rect.top > spaceBelow) {
+        setOpenUpwards(true);
+      } else {
+        setOpenUpwards(false);
+      }
+    }
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        onToggle(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onToggle]);
+
+  const filtered = options.filter(o => o.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div 
+      className={`bd-dropdown-wrap ${isOpen ? "open" : ""}`} 
+      ref={dropdownRef}
+      style={{ zIndex: isOpen ? 100 : 1 }}
+    >
+      <button 
+        type="button" 
+        className={`bd-dropdown-trigger ${isOpen ? "open" : ""} ${disabled ? "disabled" : ""}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!disabled) onToggle();
+        }}
+        disabled={disabled}
+      >
+        <Icon size={20} className="bd-dropdown-icon" />
+        <span className={`bd-dropdown-label ${!value ? "empty" : ""}`}>
+          {value || placeholder}
+        </span>
+        {!disabled && <ChevronDown size={16} className="bd-dropdown-chevron" />}
+      </button>
+
+      {isOpen && !disabled && (
+        <div className={`bd-dropdown-menu ${openUpwards ? "dropup" : ""}`} onClick={e => e.stopPropagation()}>
+          {options.length > 5 && (
+            <div className="bd-dropdown-search">
+              <input 
+                type="text" 
+                placeholder={`Search ${placeholder.toLowerCase()}...`}
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                autoFocus
+              />
+            </div>
+          )}
+          {filtered.length === 0 ? (
+            <div className="bd-dropdown-item empty">No results</div>
+          ) : (
+            filtered.map((opt) => (
+              <div 
+                key={opt}
+                className={`bd-dropdown-item ${value === opt ? "selected" : ""}`}
+                onClick={() => {
+                  onChange(opt);
+                  setSearch("");
+                  onToggle(null);
+                }}
+              >
+                {opt}
+                {value === opt && <Check size={16} className="bd-dropdown-check" />}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ── Responsive capsule size ── */
+function useCapsuleSize() {
+  const getSize = () => {
+    if (typeof window === "undefined") return 280;
+    if (window.innerWidth <= 640)  return 140;
+    if (window.innerWidth <= 1024) return 200;
+    return 280;
+  };
+  const [size, setSize] = useState(getSize);
+  useEffect(() => {
+    const h = () => setSize(getSize());
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
+  return size;
+}
+
+/* ============================================================
+   Main Banner Component
+   ============================================================ */
 const Banner = ({ specialists, cities, isLoading, setIsLoading }) => {
-  const [err, setErr] = useState("");
-  const [searchMode, setSearchMode] = useState("manual"); // "manual" | "nearby"
+  const capsuleSize = useCapsuleSize();
+  const [animPhase, setAnimPhase] = useState(0);
 
-  // Manual mode state
+  useEffect(() => {
+    const t1 = setTimeout(() => setAnimPhase(1), 80);
+    const t2 = setTimeout(() => setAnimPhase(2), 420);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
+  const [err, setErr]                     = useState("");
+  const [searchMode, setSearchMode]       = useState("manual");
   const [selectedSpecialist, setSelectedSpecialist] = useState("");
-  const [selectedCity, setSelectedCity] = useState("");
+  const [selectedCity, setSelectedCity]   = useState("");
+  const [geoState, setGeoState]           = useState(GEO.IDLE);
+  const [coords, setCoords]               = useState(null);
+  const [activeDropdown, setActiveDropdown] = useState(null);
 
-  // Near Me state
-  const [geoState, setGeoState] = useState(GEO.IDLE);
-  const [coords, setCoords] = useState(null);
+  /* ── Close dropdowns on outside click ── */
+  useEffect(() => {
+    const handleGlobalClick = () => setActiveDropdown(null);
+    window.addEventListener("click", handleGlobalClick);
+    return () => window.removeEventListener("click", handleGlobalClick);
+  }, []);
 
-  const api = useApiService();
+  const api      = useApiService();
   const navigate = useNavigate();
 
   /* ── Geolocation ── */
   const requestGeolocation = () => {
     setErr("");
-    if (!navigator.geolocation) {
-      setGeoState(GEO.DENIED);
-      return;
-    }
+    if (!navigator.geolocation) { setGeoState(GEO.DENIED); return; }
     setGeoState(GEO.REQUESTING);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setGeoState(GEO.DETECTED);
       },
-      (e) => {
-        setGeoState(e.code === e.PERMISSION_DENIED ? GEO.DENIED : GEO.ERROR);
-      },
+      (e) => setGeoState(e.code === e.PERMISSION_DENIED ? GEO.DENIED : GEO.ERROR),
       { timeout: 10000, maximumAge: 0, enableHighAccuracy: true }
     );
   };
@@ -46,20 +169,15 @@ const Banner = ({ specialists, cities, isLoading, setIsLoading }) => {
   const handleModeSwitch = (mode) => {
     setSearchMode(mode);
     setErr("");
-    // Auto-request location the first time user switches to Near Me
-    if (mode === "nearby" && geoState === GEO.IDLE) {
-      requestGeolocation();
-    }
+    if (mode === "nearby" && geoState === GEO.IDLE) requestGeolocation();
   };
 
   /* ── Search ── */
   const handleSearch = async () => {
     setErr("");
-
     if (searchMode === "manual") {
       if (!selectedCity || !selectedSpecialist) {
-        setErr("Please select both city and specialist.");
-        return;
+        setErr("Please select both city and specialist."); return;
       }
       setIsLoading(true);
       try {
@@ -68,347 +186,329 @@ const Banner = ({ specialists, cities, isLoading, setIsLoading }) => {
           navigate(`/specialist/${encodeURIComponent(selectedSpecialist)}`, {
             state: { doctors: Array.isArray(response.data) ? response.data : [], flag: true },
           });
-        } else {
-          setErr(response?.error || "Failed to search doctors. Please try again.");
-        }
-      } catch {
-        setErr("Failed to search doctors. Please try again.");
-      } finally {
-        setIsLoading(false);
-      }
+        } else { setErr(response?.error || "Failed to search doctors. Please try again."); }
+      } catch { setErr("Failed to search doctors. Please try again."); }
+      finally { setIsLoading(false); }
       return;
     }
-
-    // Near Me mode
-    if (!coords) {
-      setErr("Please allow location access first.");
-      return;
-    }
-    if (!selectedSpecialist) {
-      setErr("Please select a specialist type.");
-      return;
-    }
+    // Near Me
+    if (!coords) { setErr("Please allow location access first."); return; }
+    if (!selectedSpecialist) { setErr("Please select a specialist type."); return; }
     setIsLoading(true);
     try {
       const response = await api.post(NEARBY_URL, {
-        latitude: coords.lat,
-        longitude: coords.lng,
-        specialist: selectedSpecialist,
+        latitude: coords.lat, longitude: coords.lng, specialist: selectedSpecialist,
       });
       const doctors = Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
-      navigate(`/specialist/${encodeURIComponent(selectedSpecialist)}`, {
-        state: { doctors, flag: true },
-      });
+      navigate(`/specialist/${encodeURIComponent(selectedSpecialist)}`, { state: { doctors, flag: true } });
     } catch (error) {
       setErr(error?.message || "Failed to find nearby doctors. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+    } finally { setIsLoading(false); }
   };
 
-  /* ── Shared Search Panel (used in both mobile & desktop) ── */
-  const SearchPanel = () => (
-    <div>
-      {/* Toggle */}
-      <div className="flex items-center bg-gray-100 rounded-xl p-1 mb-4">
-        <button
-          onClick={() => handleModeSwitch("manual")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-sm font-semibold transition-all duration-200 ${
-            searchMode === "manual"
-              ? "bg-white text-blue-700 shadow-sm"
-              : "text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <Search className="w-3.5 h-3.5" />
-          Manual
-        </button>
-        <button
-          onClick={() => handleModeSwitch("nearby")}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-sm font-semibold transition-all duration-200 ${
-            searchMode === "nearby"
-              ? "bg-white text-blue-700 shadow-sm"
-              : "text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <Navigation className="w-3.5 h-3.5" />
-          Near Me
-        </button>
-      </div>
-
-      {/* Error message */}
-      {err && (
-        <div className="flex items-center gap-2 text-red-500 text-sm mb-3">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{err}</span>
-        </div>
-      )}
-
-      {/* Form body */}
-      {searchMode === "manual" ? (
-        /* ── Manual Search ── */
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* City */}
-          <div className="relative flex-1">
-            <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 pointer-events-none" />
-            <select
-              value={selectedCity}
-              onChange={(e) => setSelectedCity(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-700 appearance-none bg-white"
-            >
-              <option value="" disabled>City</option>
-              {(Array.isArray(cities) ? cities : [])
-                .filter((c) => typeof c === "string" && c.trim())
-                .map((city) => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-            </select>
-          </div>
-
-          {/* Specialist */}
-          <div className="relative flex-1">
-            <Stethoscope className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 pointer-events-none" />
-            <select
-              value={selectedSpecialist}
-              onChange={(e) => setSelectedSpecialist(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-700 appearance-none bg-white"
-            >
-              <option value="" disabled>Specialist</option>
-              {(Array.isArray(specialists) ? specialists : []).map((s) => (
-                <option key={s.id} value={s.specialist}>{s.specialist}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Search button */}
-          <div className="flex-shrink-0">
-            <button
-              onClick={handleSearch}
-              disabled={isLoading || !selectedCity || !selectedSpecialist}
-              className="w-full sm:w-auto bg-blue-900 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-5 py-3 rounded-lg transition-colors duration-200 shadow-lg flex items-center justify-center"
-            >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <Search className="w-5 h-5" />
-              )}
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* ── Near Me Search ── */
-        <div className="flex flex-col gap-3">
-          {/* Location status row */}
-          {geoState === GEO.IDLE && (
-            <button
-              onClick={requestGeolocation}
-              className="flex items-center justify-center gap-2 w-full border-2 border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 py-3 rounded-lg text-sm font-medium transition-colors"
-            >
-              <Navigation className="w-4 h-4" />
-              Tap to detect my location
-            </button>
-          )}
-
-          {geoState === GEO.REQUESTING && (
-            <div className="flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-lg px-4 py-3">
-              <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin flex-shrink-0" />
-              <span className="text-sm text-blue-700 font-medium">Detecting your location…</span>
-            </div>
-          )}
-
-          {geoState === GEO.DETECTED && coords && (
-            <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-lg px-4 py-3">
-              <div className="w-7 h-7 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <MapPin className="w-4 h-4 text-green-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-green-600 font-medium">Location detected</p>
-                <p className="text-sm text-gray-700 font-semibold truncate">
-                  {coords.lat.toFixed(4)}°, {coords.lng.toFixed(4)}°
-                </p>
-              </div>
-              <button
-                onClick={requestGeolocation}
-                className="text-xs text-gray-400 hover:text-gray-600 flex-shrink-0"
-              >
-                Refresh
-              </button>
-            </div>
-          )}
-
-          {(geoState === GEO.DENIED || geoState === GEO.ERROR) && (
-            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
-              <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-sm text-amber-700">
-                  {geoState === GEO.DENIED
-                    ? "Location access denied."
-                    : "Could not detect location."}
-                </p>
-              </div>
-              <button
-                onClick={requestGeolocation}
-                className="text-xs text-blue-600 hover:underline flex-shrink-0"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {/* Specialist */}
-          <div className="relative">
-            <Stethoscope className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 pointer-events-none" />
-            <select
-              value={selectedSpecialist}
-              onChange={(e) => setSelectedSpecialist(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-700 appearance-none bg-white"
-            >
-              <option value="" disabled>Specialist</option>
-              {(Array.isArray(specialists) ? specialists : []).map((s) => (
-                <option key={s.id} value={s.specialist}>{s.specialist}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Search button */}
-          <button
-            onClick={handleSearch}
-            disabled={isLoading || geoState !== GEO.DETECTED || !selectedSpecialist}
-            className="w-full flex items-center justify-center gap-2 bg-blue-900 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white py-3 rounded-lg font-semibold transition-colors duration-200 shadow-lg"
-          >
-            {isLoading ? (
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                <Navigation className="w-4 h-4" />
-                Find Doctors Near Me
-              </>
-            )}
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  /* ── Headline words (staggered) ── */
+  const headlineWords = ["Book", "your", "appointment", "online", "with"];
+  const wordDelays    = [0.3, 0.38, 0.46, 0.54, 0.62];
 
   return (
-    <div className="min-h-screen bg-gradient-to-r from-white via-gray-100 to-white p-4 md:p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="relative bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-3xl overflow-hidden shadow-2xl">
-          {/* Background decorative elements */}
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/5 rounded-full blur-xl" />
-            <div className="absolute top-20 -left-10 w-32 h-32 bg-white/3 rounded-full blur-lg" />
-            <div className="absolute bottom-10 right-20 w-24 h-24 bg-white/4 rounded-full blur-md" />
-          </div>
+    <section className="hero-section" id="hero">
 
-          {/* ── Mobile + Tablet layout ── */}
-          <div className="relative block lg:hidden p-6">
-            {/* Text and Image Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 mb-8">
-              {/* Heading */}
-              <div className="flex-1 space-y-4">
-                <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
-                  <span className="block">
-                    Book{" "}
-                    <span className="relative">
-                      your
-                      <svg className="absolute -top-2 -right-4 w-10 h-6 text-white/30" viewBox="0 0 48 32" fill="none">
-                        <path d="M2 15c7-3 14-3 21 0s14 3 21 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                      </svg>
-                    </span>
-                  </span>
-                  <span className="block">appointment</span>
-                  <span className="block">
-                    online with <span className="text-yellow-300">HeyDoctor</span>
-                  </span>
-                </h1>
-                <div className="flex justify-end pr-4 sm:pr-8">
-                  <svg className="w-12 h-8 text-white/40" viewBox="0 0 64 48" fill="none">
-                    <path d="M5 25c15-8 30-8 45 0 3 2 6 4 9 7m-9-7l6-3m-6 3l3 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+      {/* ── Background image ── */}
+      <div style={{
+        position: "absolute", inset: 0,
+        backgroundImage: `url(${heroBg})`,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        animation: animPhase >= 1 ? "heroBgZoom 8s ease-out forwards" : "none",
+        transform: "scale(1.05)",
+        zIndex: 0,
+      }} />
+
+      {/* ── Dark overlay ── */}
+      <div style={{
+        position: "absolute", inset: 0,
+        background: "linear-gradient(135deg, rgba(2,44,34,0.88) 0%, rgba(0,0,0,0.75) 35%, rgba(15,23,42,0.82) 100%)",
+        zIndex: 0,
+      }} />
+
+      {/* ── Mesh radial accents ── */}
+      <div style={{
+        position: "absolute", inset: 0, pointerEvents: "none", zIndex: 0,
+        background: "radial-gradient(ellipse at 20% 50%, rgba(20,184,166,0.1) 0%, transparent 60%), radial-gradient(ellipse at 80% 30%, rgba(59,130,246,0.07) 0%, transparent 50%)",
+      }} />
+
+      <div className="hero-container">
+        <div className="hero-grid">
+
+          {/* ════ LEFT COLUMN ════ */}
+          <div className="hero-left">
+            {/* Headline */}
+            <h1 className="hero-headline">
+              {headlineWords.map((word, i) => (
+                <span
+                  key={word}
+                  className="hero-headline-word"
+                  style={{ animationDelay: `${wordDelays[i]}s`, marginRight: "0.28em" }}
+                >
+                  {word}
+                </span>
+              ))}
+              <span
+                className="hero-headline-brand"
+                style={{ animationDelay: "0.70s" }}
+              >
+                HeyDoctor
+              </span>
+            </h1>
+
+            {/* Sub */}
+            <p className="hero-sub">
+              Find and book appointments with top-rated doctors near you.
+              Easy, fast, and secure.
+            </p>
+
+            {/* ── Search Card ── */}
+            <div className="hero-search-card">
+              <p className="hero-card-title">Find Your Doctor</p>
+
+              {/* Mode tabs */}
+              <div className="hero-tabs">
+                <div className={`hero-tab-indicator${searchMode === "nearby" ? " nearby" : ""}`} />
+                <button
+                  className={`hero-tab${searchMode === "manual" ? " active" : ""}`}
+                  onClick={() => handleModeSwitch("manual")}
+                >
+                  <Search size={16} />
+                  Manual
+                </button>
+                <button
+                  className={`hero-tab${searchMode === "nearby" ? " active" : ""}`}
+                  onClick={() => handleModeSwitch("nearby")}
+                >
+                  <Navigation size={16} />
+                  Near Me
+                </button>
+              </div>
+
+              {/* Error */}
+              {err && (
+                <div className="hero-err">
+                  <AlertCircle size={15} />
+                  {err}
                 </div>
-              </div>
+              )}
 
-              {/* Doctor Image */}
-              <div className="relative flex justify-center sm:justify-end flex-shrink-0">
-                <div className="relative">
-                  <div className="w-48 h-60 sm:w-52 sm:h-64 rounded-2xl overflow-hidden shadow-2xl">
-                    <img
-                      src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=400&h=600&fit=crop&crop=face"
-                      alt="Professional doctor with stethoscope"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="absolute -top-3 -right-3 w-6 h-6 bg-yellow-300 rounded-full opacity-80" />
-                  <div className="absolute -bottom-4 -left-4 w-8 h-8 bg-white/20 rounded-full backdrop-blur-sm" />
-                </div>
-              </div>
-            </div>
-
-            {/* Search panel */}
-            <div className="bg-white rounded-2xl p-6 shadow-xl z-10">
-              <h2 className="text-xl font-semibold text-gray-800 mb-4">Find Your Doctor</h2>
-              <SearchPanel />
-            </div>
-          </div>
-
-          {/* ── Desktop layout ── */}
-          <div className="relative hidden lg:grid lg:grid-cols-2 gap-8 lg:gap-12 items-center md:p-8 lg:p-12">
-            {/* Left */}
-            <div className="space-y-8 z-10">
-              <div className="space-y-4">
-                <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white leading-tight">
-                  <span className="block">
-                    Book{" "}
-                    <span className="relative">
-                      your
-                      <svg className="absolute -top-2 -right-4 w-12 h-8 text-white/30" viewBox="0 0 48 32" fill="none">
-                        <path d="M2 15c7-3 14-3 21 0s14 3 21 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                      </svg>
-                    </span>
-                  </span>
-                  <span className="block">appointment</span>
-                  <span className="block">
-                    online with <span className="text-yellow-300">HeyDoctor</span>
-                  </span>
-                </h1>
-                <div className="flex justify-end pr-8 md:pr-16">
-                  <svg className="w-16 h-12 text-white/40" viewBox="0 0 64 48" fill="none">
-                    <path d="M5 25c15-8 30-8 45 0 3 2 6 4 9 7m-9-7l6-3m-6 3l3 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-              </div>
-
-              {/* Search panel */}
-              <div className="bg-white rounded-2xl p-6 shadow-xl">
-                <h2 className="text-xl font-semibold text-gray-800 mb-4">Find Your Doctor</h2>
-                <SearchPanel />
-              </div>
-            </div>
-
-            {/* Right — Doctor Image */}
-            <div className="relative flex justify-center lg:justify-end">
-              <div className="relative">
-                <div className="w-64 h-80 lg:w-80 lg:h-96 rounded-2xl overflow-hidden shadow-2xl">
-                  <img
-                    src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=400&h=600&fit=crop&crop=face"
-                    alt="Professional doctor with stethoscope"
-                    className="w-full h-full object-cover"
+              {/* ── Manual mode ── */}
+              {searchMode === "manual" && (
+                <div className="hero-input-row">
+                  <CustomDropdown
+                    icon={MapPin}
+                    placeholder="City"
+                    value={selectedCity}
+                    options={(Array.isArray(cities) ? cities : []).filter((c) => typeof c === "string" && c.trim())}
+                    onChange={setSelectedCity}
+                    isOpen={activeDropdown === "city"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "city" ? null : "city")}
                   />
+                  <CustomDropdown
+                    icon={Stethoscope}
+                    placeholder="Specialist"
+                    value={selectedSpecialist}
+                    options={(Array.isArray(specialists) ? specialists : []).map(s => s.specialist)}
+                    onChange={setSelectedSpecialist}
+                    isOpen={activeDropdown === "specialist"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "specialist" ? null : "specialist")}
+                  />
+
+
+                  <button
+                    className="hero-search-btn"
+                    onClick={handleSearch}
+                    disabled={isLoading || !selectedCity || !selectedSpecialist}
+                    aria-label="Search doctors"
+                  >
+                    {isLoading ? <div className="hero-spinner" /> : <Search size={22} color="#fff" />}
+                  </button>
                 </div>
-                <div className="absolute -top-4 -right-4 w-8 h-8 bg-yellow-300 rounded-full opacity-80" />
-                <div className="absolute -bottom-6 -left-6 w-12 h-12 bg-white/20 rounded-full backdrop-blur-sm" />
-                <svg className="absolute top-12 -right-8 w-16 h-20 text-white/20" viewBox="0 0 64 80" fill="none">
-                  <path d="M8 8c8 16 16 32 8 48s-8 16 8 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-                <svg className="absolute bottom-16 -left-12 w-20 h-16 text-white/15" viewBox="0 0 80 64" fill="none">
-                  <path d="M8 32c16-8 32-8 48 0s16 16 24-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </div>
+              )}
+
+              {/* ── Near Me mode ── */}
+              {searchMode === "nearby" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+                  {/* Location status */}
+                  {geoState === GEO.IDLE && (
+                    <button className="hero-geo-tap" onClick={requestGeolocation}>
+                      <Navigation size={16} />
+                      Tap to detect my location
+                    </button>
+                  )}
+                  {geoState === GEO.REQUESTING && (
+                    <div className="hero-geo-status requesting" style={{ marginBottom: 12 }}>
+                      <div className="hero-spinner" style={{ borderColor: "rgba(29,78,216,0.3)", borderTopColor: "#1d4ed8" }} />
+                      Detecting your location…
+                    </div>
+                  )}
+                  {geoState === GEO.DETECTED && coords && (
+                    <div className="hero-geo-status detected" style={{ marginBottom: 12 }}>
+                      <MapPin size={16} />
+                      <span style={{ flex: 1 }}>
+                        {coords.lat.toFixed(4)}°, {coords.lng.toFixed(4)}°
+                      </span>
+                      <button
+                        onClick={requestGeolocation}
+                        style={{ fontSize: 12, color: "#64748b", background: "none", border: "none", cursor: "pointer" }}
+                      >
+                        Refresh
+                      </button>
+                    </div>
+                  )}
+                  {(geoState === GEO.DENIED || geoState === GEO.ERROR) && (
+                    <div className="hero-geo-status error" style={{ marginBottom: 12 }}>
+                      <AlertCircle size={16} />
+                      <span style={{ flex: 1 }}>
+                        {geoState === GEO.DENIED ? "Location access denied." : "Could not detect location."}
+                      </span>
+                      <button
+                        onClick={requestGeolocation}
+                        style={{ fontSize: 12, color: "#0d9488", background: "none", border: "none", cursor: "pointer" }}
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Specialist */}
+                  <CustomDropdown
+                    icon={Stethoscope}
+                    placeholder="Specialist"
+                    value={selectedSpecialist}
+                    options={(Array.isArray(specialists) ? specialists : []).map(s => s.specialist)}
+                    onChange={setSelectedSpecialist}
+                    isOpen={activeDropdown === "specialist"}
+                    onToggle={() => setActiveDropdown(activeDropdown === "specialist" ? null : "specialist")}
+                  />
+
+                  <button
+                    className="hero-nearby-search-btn"
+                    onClick={handleSearch}
+                    disabled={isLoading || geoState !== GEO.DETECTED || !selectedSpecialist}
+                  >
+                    {isLoading ? <div className="hero-spinner" /> : <><Navigation size={16} /> Find Doctors Near Me</>}
+                  </button>
+                </div>
+              )}
+            </div>
+            {/* /search card */}
+          </div>
+          {/* /left */}
+
+          {/* ════ RIGHT COLUMN – Capsule Area ════ */}
+          <div className="hero-capsule-area">
+
+            {/* Orbit ring 1 */}
+            <div className="hero-orbit-1" style={{
+              position: "absolute", borderRadius: "50%",
+              border: "1px solid rgba(20,184,166,0.15)",
+              animation: "capsuleOrbitRing 20s linear infinite",
+              opacity: animPhase >= 1 ? 0.6 : 0,
+              transition: "opacity 1s ease",
+            }}>
+              <div style={{
+                position: "absolute", top: -5, left: "50%",
+                width: 10, height: 10, borderRadius: "50%",
+                background: "#10b981",
+                boxShadow: "0 0 12px #10b981, 0 0 24px rgba(16,185,129,0.4)",
+              }} />
+            </div>
+
+            {/* Orbit ring 2 */}
+            <div className="hero-orbit-2" style={{
+              position: "absolute", borderRadius: "50%",
+              border: "1px dashed rgba(59,130,246,0.1)",
+              animation: "capsuleOrbitRing 30s linear infinite reverse",
+              opacity: animPhase >= 1 ? 0.4 : 0,
+              transition: "opacity 1.5s ease 0.3s",
+            }}>
+              <div style={{
+                position: "absolute", bottom: -4, right: "30%",
+                width: 8, height: 8, borderRadius: "50%",
+                background: "#3b82f6",
+                boxShadow: "0 0 10px #3b82f6, 0 0 20px rgba(59,130,246,0.4)",
+              }} />
+            </div>
+
+            {/* Capsule glow */}
+            <div className="hero-capsule-glow" style={{
+              position: "absolute", borderRadius: "50%",
+              background: "radial-gradient(circle, rgba(16,185,129,0.25) 0%, rgba(59,130,246,0.1) 40%, transparent 70%)",
+              filter: "blur(50px)",
+              opacity: animPhase >= 1 ? 1 : 0,
+              transition: "opacity 1s ease",
+            }} />
+
+            {/* Floating particles */}
+            {[...Array(10)].map((_, i) => (
+              <div key={i} style={{
+                position: "absolute",
+                width: 2 + (i % 4) * 2, height: 2 + (i % 4) * 2,
+                borderRadius: "50%",
+                background: i % 3 === 0 ? "#10b981" : i % 3 === 1 ? "#3b82f6" : "#86efac",
+                opacity: animPhase >= 1 ? 0.7 : 0,
+                top: `${15 + Math.sin(i * 0.7) * 35}%`,
+                left: `${15 + Math.cos(i * 0.7) * 35}%`,
+                animation: `particleDrift ${3 + i * 0.3}s ${i * 0.4}s ease-in-out infinite`,
+                transition: "opacity 1s ease",
+              }} />
+            ))}
+
+            {/* Main capsule */}
+            <div style={{
+              position: "relative", zIndex: 5,
+              animation: animPhase >= 1
+                ? animPhase >= 2
+                  ? "capsuleFloat 6s ease-in-out infinite, capsuleGlow 4s ease-in-out infinite"
+                  : "capsuleEntrance 1.2s cubic-bezier(0.16,1,0.3,1) forwards"
+                : "none",
+              opacity: animPhase >= 1 ? 1 : 0,
+            }}>
+              <CapsuleSVG size={capsuleSize} />
+            </div>
+
+            {/* Mini capsule 1 */}
+            <div style={{
+              position: "absolute", top: "10%", right: "8%",
+              opacity: animPhase >= 2 ? 0.6 : 0,
+              transition: "opacity 1s ease 0.5s",
+              animation: animPhase >= 2 ? "miniCapsuleFloat1 3.5s ease-in-out infinite" : "none",
+            }}>
+              <CapsuleSVG size={60} />
+            </div>
+
+            {/* Mini capsule 2 */}
+            <div style={{
+              position: "absolute", bottom: "15%", left: "3%",
+              opacity: animPhase >= 2 ? 0.4 : 0,
+              transition: "opacity 1s ease 0.8s",
+              animation: animPhase >= 2 ? "miniCapsuleFloat2 4s 0.5s ease-in-out infinite" : "none",
+            }}>
+              <CapsuleSVG size={42} />
+            </div>
+
+            {/* Mini capsule 3 */}
+            <div style={{
+              position: "absolute", top: "60%", right: "3%",
+              opacity: animPhase >= 2 ? 0.3 : 0,
+              transition: "opacity 1s ease 1s",
+              animation: animPhase >= 2 ? "miniCapsuleFloat3 3s 1s ease-in-out infinite" : "none",
+            }}>
+              <CapsuleSVG size={35} />
             </div>
           </div>
+          {/* /capsule area */}
+
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

@@ -1,23 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNotifications } from './NotificationContext';
-import ConnectionStatus from './ConnectionStatus';
 
 const NotificationBell = () => {
-  const { unreadCount, connected, connectSocket } = useNotifications();
-  const [isOpen, setIsOpen] = useState(false);
-
-  const handleClick = () => {
-    // Connect socket if not already connected when bell is clicked
-    if (!connected) {
-      connectSocket();
-    }
-    setIsOpen(!isOpen);
-  };
-
+  const { unreadCount, connected, reconnect } = useNotifications();
   return (
     <div className="relative flex items-center space-x-4">
       <button
-        onClick={handleClick}
+        aria-label="Notifications"
+        onClick={()=>{if(!connected)reconnect()}}
         className={`relative p-2 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
           connected 
             ? 'text-indigo-700 hover:text-indigo-400' 

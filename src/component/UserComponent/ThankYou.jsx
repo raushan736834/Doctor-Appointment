@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 const ThankYou = () => {
     const location = useLocation();
     const { date, time, doctorName, clinicName } = location?.state || {};
-    console.log(location.state);
+    
     const fomateDate =(date) => {
         const d = new Date(date);
         return `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;

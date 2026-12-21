@@ -8,7 +8,7 @@ export const notificationAPI = {
       const response = await axiosInstance.get(`/api/notifications/user/${userEmail}`);
       return response.data;
     } catch (error) {
-      console.error("Error fetching user notifications:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -21,7 +21,7 @@ export const notificationAPI = {
       );
       return response.data;
     } catch (error) {
-      console.error("Error fetching unread count:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -32,7 +32,7 @@ export const notificationAPI = {
       await axiosInstance.put(`/api/notifications/${notificationId}/read`);
       return true;
     } catch (error) {
-      console.error("Error marking notification as read:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -43,7 +43,7 @@ export const notificationAPI = {
       await axiosInstance.put(`/api/notifications/user/${userEmail}/mark-all-read`);
       return true;
     } catch (error) {
-      console.error("Error marking all notifications as read:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -54,7 +54,7 @@ export const notificationAPI = {
       await axiosInstance.delete(`/api/notifications/${notificationId}`);
       return true;
     } catch (error) {
-      console.error("Error deleting notification:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -70,7 +70,7 @@ export const notificationAPI = {
       );
       return response.data;
     } catch (error) {
-      console.error("Error fetching paginated notifications:", error);
+      console.warn("Request failed");
       throw error;
     }
   },
@@ -80,7 +80,7 @@ export const notificationAPI = {
 export const authNotificationAPI = {
   // Check if user has notification permissions
   hasNotificationPermission: () => {
-    return Notification.permission === "granted";
+    return "Notification" in window && Notification.permission === "granted";
   },
 
   // Request browser notification permission

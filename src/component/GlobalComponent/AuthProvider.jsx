@@ -3,14 +3,21 @@ import React, { createContext, useContext, useReducer, useEffect, useCallback } 
 
 const AuthContext = createContext();
 
+function publicSession({accessToken,refreshToken,...profile}){
+  return profile;
+}
+
 const authReducer = (state, action) => {
   switch (action.type) {
+    case 'REVIEW_SUBMITTED':
+      return state.user?.email === action.email
+        ? {...state, user:{...state.user, accountStatus:'PENDING'}} : state;
     case 'LOGIN_SUCCESS':
       return {
         ...state,
         isAuthenticated: true,
         accessToken: action.payload.accessToken,
-        user: action.payload.user,
+        user: publicSession(action.payload.user),
         loading: false,
         error: null
       };
@@ -105,7 +112,7 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'CLEAR_ERROR' });
 
       const response = await axiosInstance.post('/auth/login', { email, password }, { withCredentials: true });
-      console.log(response);
+      
       const { data } = response?.data;
       if (data?.accessToken) {
         dispatch({
@@ -128,6 +135,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const logoutAll = async () => {
+    await axiosInstance.post("/auth/logout-all",{});
+    dispatch({type:"LOGOUT"});
+  };
+
   const logout = async () => {
     try {
       await axiosInstance('/auth/logout', {
@@ -135,7 +147,7 @@ export const AuthProvider = ({ children }) => {
         credentials: 'include',
       });
     } catch (error) {
-      console.error('Logout request failed:', error);
+      console.warn("Request failed");
     } finally {
       dispatch({ type: 'LOGOUT' });
     }
@@ -143,7 +155,7 @@ export const AuthProvider = ({ children }) => {
 
   const refreshToken = useCallback(async () => {
     try {
-      console.log('Attempting to refresh access token...');
+      
       const response = await axiosInstance.post('/auth/refresh-token', {}, { withCredentials: true });
       
       // Response structure: { data: { success: true, message: "...", data: "token_string", status: 200 } }
@@ -151,7 +163,7 @@ export const AuthProvider = ({ children }) => {
       const token = responseData?.data; // The token is directly in response.data.data
       
       if (token && typeof token === 'string' && responseData?.success) {
-        console.log('Token refresh successful');
+        
         dispatch({
           type: 'TOKEN_REFRESH_SUCCESS',
           payload: { accessToken: token }
@@ -162,7 +174,7 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'TOKEN_REFRESH_FAILED' });
       return null;
     } catch (error) {
-      console.error('Token refresh error:', error.response?.status, error.response?.data);
+      console.warn("Request failed");
       // Only dispatch TOKEN_REFRESH_FAILED - don't call logout here
       // The logout will be handled by RequireAuth redirecting to login
       // or by the component that catches the error
@@ -175,7 +187,9 @@ export const AuthProvider = ({ children }) => {
     ...state,
     login,
     logout,
+    logoutAll,
     refreshToken,
+    reviewSubmitted: () => dispatch({type:"REVIEW_SUBMITTED",email:state.user?.email}),
     clearError: () => dispatch({ type: 'CLEAR_ERROR' })
   };
 

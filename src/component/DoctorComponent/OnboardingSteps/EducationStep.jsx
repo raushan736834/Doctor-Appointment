@@ -177,7 +177,7 @@ const EducationStep = ({ data: initialData, onSubmit }) => {
         }
       }
     } catch (error) {
-      console.error('Error submitting form:', error);
+      console.warn("Request failed");
     } finally {
       setSubmitting(false);
     }

@@ -1,28 +1,22 @@
-import { createContext, useState } from "react";
-import { useEffect } from "react";
+import { createContext, useState, useEffect } from "react";
+import { useAuth } from "./AuthProvider";
 
 const dateContext = createContext({});
-
 export const DateTimeProvider = ({ children }) => {
-  const [data, setData] = useState(() => {
-    // Retrieve data from localStorage when the component mounts
-    const savedData = localStorage.getItem("myData");
-    return savedData ? JSON.parse(savedData) : null;
+  const {user,loading} = useAuth();
+  const [selection, setData] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("hd_selection")); }
+    catch { return null; }
   });
-
+  const data = selection?.owner && selection.owner === user?.email ? selection : null;
   useEffect(() => {
-    // Save data to localStorage whenever it changes
-
-    localStorage.setItem("myData", JSON.stringify(data));
-  }, [data]);
-
-  return (
-    <dateContext.Provider value={{ data, setData }}>
-      {children}
-    </dateContext.Provider>
-  );
+    if (loading) return;
+    if (data) sessionStorage.setItem("hd_selection", JSON.stringify(data));
+    else {
+      setData(null);
+      sessionStorage.removeItem("hd_selection");
+    }
+  }, [data, loading]);
+  return <dateContext.Provider value={{data, setData}}>{children}</dateContext.Provider>;
 };
-
 export default dateContext;
-// import { createContext, useState } from "react";
-// export const dateContext = createContext({});

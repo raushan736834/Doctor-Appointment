@@ -54,7 +54,7 @@ const Index = () => {
       const response = await api.get(SPECIALIST_URL);
       setSpecialists(response.data);
     } catch (error) {
-      console.error("Error fetching specialists:", error);
+      console.warn("Request failed");
       setErr("Failed to load specialists. Please try again later.");
     }
   };
@@ -69,7 +69,7 @@ const Index = () => {
         setErr("Failed to load cities. Please try again later.");
       }
     } catch (error) {
-      console.log("Error fetching cities: ", error);
+      
       setErr("Failed to load cities. Please try again later.");
     }
   };
@@ -90,7 +90,7 @@ const Index = () => {
         isLoading={isSearching}
         setIsLoading={setIsSearching}
       />
-      <ExampleUsage />
+      {/* <ExampleUsage /> */}
       <HowItWorks />
       <UserfeedBack />
       <FAQPage />

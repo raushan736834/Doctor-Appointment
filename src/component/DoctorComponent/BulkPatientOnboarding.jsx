@@ -27,6 +27,9 @@ const BulkPatientOnboarding = () => {
     setIsLoading(true);
     try {
       const parsedData = JSON.parse(inputText);
+      if (!Array.isArray(parsedData) || !parsedData.length || parsedData.some(item => !item || typeof item !== "object" || Array.isArray(item))) {
+        throw new Error("Expected a nonempty JSON array of doctor records.");
+      }
       const response = await api.post(
         "/api/public/onboarding/bulk",
         parsedData
@@ -41,9 +44,9 @@ const BulkPatientOnboarding = () => {
       });
 
       setInputText("");
-      console.log("Bulk onboarding response:", response.data);
+      
     } catch (error) {
-      console.error("Bulk onboarding error:", error);
+      console.warn("Request failed");
       toast({
         title: "Error",
         description:
@@ -61,10 +64,10 @@ const BulkPatientOnboarding = () => {
   return (
     <div className="p-6 md:p-10 max-w-3xl mx-auto">
       <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
-        Patients — Bulk Onboarding
+        Import doctors
       </h1>
       <p className="text-gray-500 mb-8">
-        Enter patient data below and submit to onboard patients in bulk.
+        Submit a JSON array of doctor onboarding records. This creates doctor records in Spring Boot.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -73,14 +76,14 @@ const BulkPatientOnboarding = () => {
             htmlFor="bulkInput"
             className="block text-sm font-semibold text-gray-700 mb-2"
           >
-            Patient Data
+            Doctor records
           </label>
           <textarea
             id="bulkInput"
             rows={8}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Enter patient onboarding data here..."
+            placeholder="Paste doctor records here..."
             className="w-full border border-gray-300 rounded-lg p-4 text-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-800 focus:border-transparent resize-y transition"
           />
         </div>

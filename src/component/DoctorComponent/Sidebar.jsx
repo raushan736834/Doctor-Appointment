@@ -17,11 +17,6 @@ const ROUTES = [
     icon: <ClipboardList />,
   },
   {
-    name: "Patients",
-    path: "patients", 
-    icon: <PersonStanding />,
-  },
-  {
     name: "Notifications",
     path: "notifications",
     icon: <Bell />,

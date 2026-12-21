@@ -1,5 +1,5 @@
 import { useAuth } from '../component/GlobalComponent/AuthProvider';
-import { setAuthFunctions } from '../config/axiosConfig';
+import axiosInstance, { setAuthFunctions } from '../config/axiosConfig';
 import { useEffect, useCallback, useMemo } from 'react';
 
 /**
@@ -39,7 +39,7 @@ class ApiError extends Error {
  */
 export const useApiService = () => {
   const apiCall = useCallback(async (method, url, data = null, options = {}) => {
-    const axiosInstance = (await import('../config/axiosConfig')).default;
+
     try {
       const config = {
         method,
@@ -65,7 +65,7 @@ export const useApiService = () => {
                             response?.data?.message ||
                             response?.error || 
                             `Request failed with status ${status}`;
-        console.error(`API ${method.toUpperCase()} ${url} returned error status ${status}:`, errorMessage);
+        console.warn("Request failed");
         
         // Throw error for any backend error response
         throw new ApiError(errorMessage, status, response?.data);
@@ -80,7 +80,7 @@ export const useApiService = () => {
       }
       
       // Handle axios errors
-      console.error(`API ${method.toUpperCase()} ${url} failed:`, error);
+      console.warn("Request failed");
       
       const status = error.response?.status;
       const errorMessage = error.response?.data?.error || 
@@ -90,7 +90,7 @@ export const useApiService = () => {
       
       // Explicitly handle 403 Forbidden errors
       if (status === 403) {
-        console.error('403 Forbidden - Access denied:', errorMessage);
+        console.warn("Request failed");
       }
       
       // Throw error for any backend error response

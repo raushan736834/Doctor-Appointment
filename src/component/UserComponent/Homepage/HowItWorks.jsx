@@ -1,74 +1,131 @@
-import React from "react";
-import { UserCheck, Calendar, Building2 } from "lucide-react";
+﻿import React, { useEffect, useRef, useState } from "react";
+import { UserCheck, Calendar, ClipboardList } from "lucide-react";
+import "./HowItWorks.css";
+
+const steps = [
+  {
+    id: 1,
+    Icon: UserCheck,
+    title: "Find Your Doctor",
+    description:
+      "Find your desired doctor and clinic based on location and specialty. Read reviews, compare profiles.",
+  },
+  {
+    id: 2,
+    Icon: Calendar,
+    title: "Make an Appointment",
+    description:
+      "Easily book your appointment on the desired date and time — in seconds, no phone calls needed.",
+  },
+  {
+    id: 3,
+    Icon: ClipboardList,
+    title: "Get Services",
+    description:
+      "Visit your doctor or receive services at home. We help you find solutions for your health.",
+  },
+];
 
 export default function HowItWorks() {
-  const steps = [
-    {
-      id: 1,
-      icon: UserCheck,
-      title: "Find Your Doctor",
-      description: "Find your desired doctor and clinic based on location and specialty."
-    },
-    {
-      id: 2,
-      icon: Calendar,
-      title: "Make an Appointment",
-      description: "Easily book your appointment on the desired date."
-    },
-    {
-      id: 3,
-      icon: Building2,
-      title: "Get Services",
-      description: "we will help find and provide solutions for your health"
-    }
-  ];
+  const sectionRef  = useRef(null);
+  const stepRefs    = useRef([]);
+  const lineRef     = useRef(null);
+  const [lineVisible, setLineVisible] = useState(false);
+
+  useEffect(() => {
+    /* ── Step entrance observer ── */
+    const stepObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            stepObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.25 }
+    );
+    stepRefs.current.forEach((el) => el && stepObserver.observe(el));
+
+    /* ── Line draw observer ── */
+    const lineObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setLineVisible(true);
+          lineObserver.disconnect();
+        }
+      },
+      { threshold: 0.3 }
+    );
+    if (sectionRef.current) lineObserver.observe(sectionRef.current);
+
+    return () => {
+      stepObserver.disconnect();
+      lineObserver.disconnect();
+    };
+  }, []);
 
   return (
-    <div className="min-h-lvh bg-gradient-to-r from-white via-gray-100 to-white flex items-center justify-center  p-4 md:p-6  py-8">
-      <div className="max-w-7xl w-full">
-        {/* Main heading */}
-        <h2 className="text-4xl md:text-5xl font-semibold text-gray-800 text-center mb-8">
-          How it Works?
+    <section className="hiw-section" ref={sectionRef} id="how-it-works">
+      <div className="hiw-container">
+
+        {/* ── Header ── */}
+        <span className="hiw-label">Simple Process</span>
+        <h2 className="hiw-title">
+          <span className="hiw-title-word">How&nbsp;</span>
+          <span className="hiw-title-word">it&nbsp;</span>
+          <span className="hiw-title-word">Works?</span>
         </h2>
 
-        {/* Steps container */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12">
-          {steps.map((step, index) => {
-            const IconComponent = step.icon;
-            
+        {/* ── Timeline ── */}
+        <div className="hiw-timeline">
+
+          {/* Animated dashed connecting line */}
+          <svg
+            className="hiw-line-svg"
+            xmlns="http://www.w3.org/2000/svg"
+            preserveAspectRatio="none"
+          >
+            <line
+              ref={lineRef}
+              x1="0" y1="1" x2="100%" y2="1"
+              className={`hiw-line-path ${lineVisible ? "line-visible" : "line-hidden"}`}
+            />
+          </svg>
+
+          {/* Steps */}
+          {steps.map((step, idx) => {
+            const { Icon } = step;
             return (
-              <div key={step.id} className="flex flex-col items-center text-center relative">
-                {/* Connecting line for desktop */}
-                {index < steps.length - 1 && (
-                  <div className="hidden md:block absolute top-20 w-full h-0.5 bg-gray-300 z-0 border-dashed border-t-2 border-gray-400" 
-                       style={{ transform: 'translateX(50%)', width: 'calc(100% + 3rem)' }}>
-                  </div>
-                )}
-                
-                {/* Icon circle */}
-                <div className="relative z-10 w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-lg mb-6">
-                  <IconComponent className="w-10 h-10 text-gray-600" strokeWidth={1.5} />
+              <div
+                key={step.id}
+                className="hiw-step"
+                ref={(el) => (stepRefs.current[idx] = el)}
+                style={{ animationDelay: `${idx * 0.2}s` }}
+              >
+                {/* Icon wrapper */}
+                <div className="hiw-icon-wrap">
+                  <Icon size={32} strokeWidth={1.5} className="hiw-icon" />
+
+                  {/* Number badge */}
+                  <span
+                    className="hiw-badge"
+                    style={{ animationDelay: `${idx * 0.2 + 0.3}s` }}
+                  >
+                    {step.id}
+                  </span>
                 </div>
 
-                {/* Step number */}
-                <div className="absolute top-16 left-1/2 transform -translate-x-1/2 w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center text-sm font-semibold z-20">
-                  {step.id}
-                </div>
-
-                {/* Content */}
-                <div className="mt-4">
-                  <h3 className="text-xl md:text-2xl font-semibold text-gray-800 mb-4">
-                    {step.title}
-                  </h3>
-                  <p className="text-gray-600 leading-relaxed max-w-xs">
-                    {step.description}
-                  </p>
+                {/* Text */}
+                <div>
+                  <h3 className="hiw-step-title">{step.title}</h3>
+                  <p  className="hiw-step-desc">{step.description}</p>
                 </div>
               </div>
             );
           })}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

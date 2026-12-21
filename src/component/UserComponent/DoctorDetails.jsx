@@ -1,56 +1,64 @@
 import { useEffect, useState, useMemo } from "react";
 import DoctorCard from "./DoctorCard";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Stethoscope, Filter, SortAsc, X, ChevronDown } from "lucide-react";
+import { X, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
+import "./DoctorDetails.css";
 
 const DoctorDetails = () => {
   const param = useParams();
-  const id = param.id;
+  
   const location = useLocation();
+  const id = param.id || new URLSearchParams(location.search).get("keyword") || "";
   const api = useApiService();
   const doctorFromState = location.state && location.state.doctors;
   const flag = location.state && location.state.flag;
   
   const [doctors, setDoctors] = useState(doctorFromState || []);
-  console.log(doctors)
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
   // Filter and Sort States
-  const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({
     city: ''
   });
-  const [sortBy, setSortBy] = useState('');
-  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' or 'desc'
+  const [sortBy, setSortBy] = useState('relevance');
+
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 9;
 
   useEffect(() => {
-    if(!doctorFromState && !flag)
-      fetchDoctors();
-  }, []);
+    let active = true;
+    setCurrentPage(1);
+    setError(null);
+    setLoading(false);
+    if (Array.isArray(doctorFromState)) setDoctors(doctorFromState);
+    else if (id) {
+      setLoading(true);
+      api.get("/api/public/search", {keyword:id})
+        .then(result => { if (active) setDoctors(result.data || []); })
+        .catch(err => { if (active) setError(err); })
+        .finally(() => { if (active) setLoading(false); });
+    } else navigate("/", {replace:true});
+    return () => {active=false};
+  }, [api, id, doctorFromState, navigate]);
 
-  const fetchDoctors = async () => {
-    setLoading(true);
-    try {
-      const url = `/api/public/search?keyword=${id}`;
-      const response = await api.get(url);
-      const json = response?.data;
-      setDoctors(json);
-    } catch (error) {
-      setError(error);
-    } finally {
-      setLoading(false);
-    }
+  const handleFilterChange = (key, subKey, value) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setCurrentPage(1); // reset to page 1 on filter
   };
 
-  // Get unique cities for filter dropdown
-  const uniqueCities = useMemo(() => {
-    if (!doctors) return [];
-    const cities = doctors.map(doctor => doctor.city).filter(Boolean);
-    return [...new Set(cities)].sort();
-  }, [doctors]);
+  const clearFilters = () => {
+    setFilters({ city: '' });
+    setSortBy('relevance');
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters = () => {
+    return !!filters.city;
+  };
 
   // Filter and Sort Logic
   const filteredAndSortedDoctors = useMemo(() => {
@@ -58,109 +66,38 @@ const DoctorDetails = () => {
 
     // Apply filters
     let filtered = doctors.filter(doctor => {
-      // Consultation Fee Filter
-      // if (filters.consultationFee.min && doctor.consultationFee < parseFloat(filters.consultationFee.min)) {
-      //   return false;
-      // }
-      // if (filters.consultationFee.max && doctor.consultationFee > parseFloat(filters.consultationFee.max)) {
-      //   return false;
-      // }
-
-      // // Experience Years Filter
-      // if (filters.experienceYears.min && doctor.experienceYears < parseInt(filters.experienceYears.min)) {
-      //   return false;
-      // }
-      // if (filters.experienceYears.max && doctor.experienceYears > parseInt(filters.experienceYears.max)) {
-      //   return false;
-      // }
-
-      // // Rating Filter
-      // if (filters.rating.min && doctor.rating < parseFloat(filters.rating.min)) {
-      //   return false;
-      // }
-      // if (filters.rating.max && doctor.rating > parseFloat(filters.rating.max)) {
-      //   return false;
-      // }
-
-      // City Filter
       if (filters.city && doctor.city?.toLowerCase() !== filters.city.toLowerCase()) {
         return false;
       }
-
       return true;
     });
 
     // Apply sorting
     if (sortBy) {
       filtered.sort((a, b) => {
-        let aValue, bValue;
-
-        switch (sortBy) {
-          case 'consultationFee':
-            aValue = a.consultationFee || 0;
-            bValue = b.consultationFee || 0;
-            break;
-          case 'experienceYears':
-            aValue = a.experienceYears || 0;
-            bValue = b.experienceYears || 0;
-            break;
-          case 'rating':
-            aValue = a.rating || 0;
-            bValue = b.rating || 0;
-            break;
-          default:
-            return 0;
+        if (sortBy === 'experience') {
+          return (b.experienceYears || 0) - (a.experienceYears || 0);
+        } else if (sortBy === 'rating') {
+          return (b.rating || 0) - (a.rating || 0);
+        } else if (sortBy === 'price') {
+          return (a.consultationFee || 0) - (b.consultationFee || 0);
         }
-
-        if (sortOrder === 'asc') {
-          return aValue - bValue;
-        } else {
-          return bValue - aValue;
-        }
+        return 0; // relevance (default)
       });
     }
-
     return filtered;
-  }, [doctors, filters, sortBy, sortOrder]);
+  }, [doctors, filters, sortBy]);
 
-  // Handle filter changes
-  const handleFilterChange = (filterType, field, value) => {
-    setFilters(prev => ({
-      ...prev,
-      [filterType]: field ? { ...prev[filterType], [field]: value } : value
-    }));
-  };
-
-  // Clear all filters
-  const clearFilters = () => {
-    setFilters({
-      // consultationFee: { min: '', max: '' },
-      // experienceYears: { min: '', max: '' },
-      // rating: { min: '', max: '' },
-      city: ''
-    });
-    setSortBy('');
-    setSortOrder('asc');
-  };
-
-  // Check if any filters are active
-  const hasActiveFilters = () => {
-    return filters.city || sortBy;
-    //  filters.consultationFee.min || filters.consultationFee.max ||
-    //        filters.experienceYears.min || filters.experienceYears.max ||
-    //        filters.rating.min || filters.rating.max ||
-  };
-
-  // Mock available slots - replace with actual logic
-  const getAvailableSlots = (doctorId) => {
-    const slots = ["09:00 AM", "10:30 AM", "02:00 PM", "03:30 PM", "05:00 PM"];
-    return doctorId === "1941000" ? slots : slots.slice(0, 2); // Different availability
-  };
+  // Pagination Logic
+  const totalPages = Math.ceil(filteredAndSortedDoctors.length / itemsPerPage);
+  const currentDoctors = filteredAndSortedDoctors.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   const handleBookAppointment = (appointmentData) => {
-    console.log(appointmentData)
     const {doctorId, specialization} = appointmentData;
-    navigate(`/specialist/${specialization}/${doctorId}`);
+    navigate(`/specialist/${encodeURIComponent(specialization)}/${doctorId}`);
   };
 
   const handleCall = (doctor) => {
@@ -179,272 +116,159 @@ const DoctorDetails = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[...Array(4)].map((_, index) => (
-            <div
-              key={index}
-              className="bg-white rounded-2xl border border-gray-200 p-6 animate-pulse"
-            >
-              <div className="flex gap-4 mb-4">
-                <div className="w-24 h-24 bg-gray-200 rounded-2xl"></div>
-                <div className="flex-1">
-                  <div className="h-6 bg-gray-200 rounded mb-2"></div>
-                  <div className="h-4 bg-gray-200 rounded w-2/3 mb-2"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="h-12 bg-gray-200 rounded-lg"></div>
-                <div className="h-12 bg-gray-200 rounded-lg"></div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   if (error) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <p className="text-red-600 font-medium">
-            Error loading doctors: {error.message}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-          >
-            Try Again
-          </button>
+      <div className="dd-page">
+        <div className="dd-no-results">
+          <p className="text-red-600 font-medium">Error loading doctors: {error.message}</p>
+          <button onClick={() => window.location.reload()} className="dd-no-results-btn">Try Again</button>
         </div>
       </div>
     );
   }
 
   return (
-    <main className="max-w-6xl mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          Available Doctors
-        </h1>
-        <p className="text-gray-600">
-          Choose from our verified healthcare professionals
-        </p>
-      </div>
+    <div className="dd-page">
+      {/* Sticky Header */}
+      <div className="dd-header">
+        <div className="dd-header-inner">
+          <div className="dd-summary">
+            <span className="dd-summary-label">Showing results for</span>
+            <h1 className="dd-summary-term">{id ? decodeURIComponent(id) : "All Doctors"}</h1>
+          </div>
 
-      {/* Filter and Sort Controls */}
-      <div className="mb-6 bg-white rounded-lg border border-gray-200 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-colors ${
-                showFilters ? 'bg-blue-50 border-blue-200 text-blue-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              <Filter className="w-4 h-4" />
-              Filters
-              {hasActiveFilters() && <span className="bg-blue-500 text-white text-xs rounded-full w-2 h-2"></span>}
-            </button>
+          <div className="flex items-center gap-6 flex-wrap">
+            {/* Active Filters */}
+            {hasActiveFilters() && (
+              <div className="dd-filters">
+                {filters.city && (
+                  <div className="dd-filter-chip">
+                    {filters.city}
+                    <span className="dd-filter-remove" onClick={() => handleFilterChange('city', null, '')}>
+                      <X size={14} />
+                    </span>
+                  </div>
+                )}
+                <button className="text-sm font-medium text-teal-600 hover:text-teal-700 underline" onClick={clearFilters}>
+                  Clear All
+                </button>
+              </div>
+            )}
 
             {/* Sort Dropdown */}
-            <div className="relative">
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="appearance-none bg-white border border-gray-300 rounded-lg w-36 px-4 py-2 pr-8 text-gray-700 hover:border-gray-400 focus:outline-none focus:border-blue-500"
+            <div className="dd-sort-wrap">
+              <select 
+                className="dd-sort-select" 
+                value={sortBy} 
+                onChange={(e) => { setSortBy(e.target.value); setCurrentPage(1); }}
               >
-                <option value="">Sort by</option>
-                <option value="consultationFee">Consultation Fee</option>
-                <option value="experienceYears">Experience</option>
-                <option value="rating">Rating</option>
+                <option value="relevance">Sort by: Relevance</option>
+                <option value="experience">Experience: High to Low</option>
+                <option value="rating">Rating: High to Low</option>
+                <option value="price">Price: Low to High</option>
               </select>
-              <ChevronDown className="absolute right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <ChevronDown size={16} className="dd-sort-icon" />
             </div>
+          </div>
+        </div>
+      </div>
 
-            {/* Sort Order */}
-            {sortBy && (
-              <button
-                onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
-                className="flex items-center gap-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-                title={`Sort ${sortOrder === 'asc' ? 'Ascending' : 'Descending'}`}
-              >
-                <SortAsc className={`w-4 h-4 ${sortOrder === 'desc' ? 'rotate-180' : ''}`} />
-                {sortOrder === 'asc' ? 'Low to High' : 'High to Low'}
+      {/* Main Content */}
+      <div className="dd-content">
+        {loading ? (
+          /* Loading State */
+          <div className="dd-grid">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="dd-skeleton">
+                <div className="dd-skeleton-img"></div>
+                <div className="dd-skeleton-body">
+                  <div className="dd-skeleton-line dd-skeleton-title"></div>
+                  <div className="dd-skeleton-line dd-skeleton-sub"></div>
+                  <div className="dd-skeleton-line dd-skeleton-btn"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredAndSortedDoctors.length === 0 ? (
+          /* No Results State */
+          <div className="dd-no-results">
+            <svg className="dd-no-results-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              <path d="M11 8a2 2 0 0 1 2 2c0 1.5-2 1.5-2 3"></path>
+              <line x1="11" y1="16" x2="11.01" y2="16"></line>
+            </svg>
+            <h2 className="dd-no-results-title">No doctors found</h2>
+            <p className="dd-no-results-sub">Try adjusting your filters or search with different keywords</p>
+            {hasActiveFilters() && (
+              <button className="dd-no-results-btn" onClick={clearFilters}>
+                Clear all filters
               </button>
             )}
           </div>
-
-          {/* Clear Filters */}
-          {hasActiveFilters() && (
-            <button
-              onClick={clearFilters}
-              className="flex items-center gap-1 px-3 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-            >
-              <X className="w-4 h-4" />
-              Clear All
-            </button>
-          )}
-        </div>
-
-        {/* Filter Panel */}
-        {showFilters && (
-          <div className="border-t pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Consultation Fee Filter */}
-            {/* <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Consultation Fee (₹)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  placeholder="Min"
-                  value={filters.consultationFee.min}
-                  onChange={(e) => handleFilterChange('consultationFee', 'min', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
+        ) : (
+          /* Results Grid */
+          <>
+            <div className="dd-grid">
+              {currentDoctors.map((doctor) => (
+                <DoctorCard
+                  key={doctor.doctorId || doctor.id}
+                  doctor={doctor}
+                  
+                  onBookAppointment={handleBookAppointment}
+                  onViewProfile={handleBookAppointment}
+                  onCall={handleCall}
+                  onMessage={handleMessage}
+                  className="h-full"
                 />
-                <input
-                  type="number"
-                  placeholder="Max"
-                  value={filters.consultationFee.max}
-                  onChange={(e) => handleFilterChange('consultationFee', 'max', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div> */}
-
-            {/* Experience Years Filter */}
-            {/* <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Experience (Years)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  placeholder="Min"
-                  value={filters.experienceYears.min}
-                  onChange={(e) => handleFilterChange('experienceYears', 'min', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-                />
-                <input
-                  type="number"
-                  placeholder="Max"
-                  value={filters.experienceYears.max}
-                  onChange={(e) => handleFilterChange('experienceYears', 'max', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div> */}
-
-            {/* Rating Filter */}
-            {/* <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Rating
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  placeholder="Min"
-                  min="1"
-                  max="5"
-                  step="0.1"
-                  value={filters.rating.min}
-                  onChange={(e) => handleFilterChange('rating', 'min', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-                />
-                <input
-                  type="number"
-                  placeholder="Max"
-                  min="1"
-                  max="5"
-                  step="0.1"
-                  value={filters.rating.max}
-                  onChange={(e) => handleFilterChange('rating', 'max', e.target.value)}
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-                />
-              </div>
-            </div> */}
-
-            {/* City Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                City
-              </label>
-              <select
-                value={filters.city}
-                onChange={(e) => handleFilterChange('city', null, e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-              >
-                <option value="">All Cities</option>
-                {uniqueCities.map(city => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
-              </select>
+              ))}
             </div>
-          </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="dd-pagination">
+                <button 
+                  className="dd-page-btn" 
+                  disabled={currentPage === 1}
+                  onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); window.scrollTo({top: 0, behavior: 'smooth'}); }}
+                >
+                  <ChevronLeft size={20} />
+                </button>
+                
+                {[...Array(totalPages)].map((_, i) => {
+                  const page = i + 1;
+                  // Show current, first, last, and neighbors
+                  if (page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1) {
+                    return (
+                      <button 
+                        key={page}
+                        className={`dd-page-btn ${currentPage === page ? 'active' : ''}`}
+                        onClick={() => { setCurrentPage(page); window.scrollTo({top: 0, behavior: 'smooth'}); }}
+                      >
+                        {page}
+                      </button>
+                    );
+                  }
+                  // Ellipsis
+                  if (Math.abs(page - currentPage) === 2 && page !== 1 && page !== totalPages) {
+                    return <span key={page} className="text-gray-400">...</span>;
+                  }
+                  return null;
+                })}
+
+                <button 
+                  className="dd-page-btn" 
+                  disabled={currentPage === totalPages}
+                  onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); window.scrollTo({top: 0, behavior: 'smooth'}); }}
+                >
+                  <ChevronRight size={20} />
+                </button>
+              </div>
+            )}
+          </>
         )}
-
-        {/* Results Count */}
-        <div className="mt-4 text-sm text-gray-600">
-          Showing {filteredAndSortedDoctors?.length || 0} of {doctors?.length || 0} doctors
-        </div>
       </div>
-
-      {/* Doctors Grid */}
-      {filteredAndSortedDoctors && filteredAndSortedDoctors.length === 0 ? (
-        <div className="text-center py-12">
-          <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Stethoscope className="w-12 h-12 text-gray-400" />
-          </div>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">
-            No Doctors Found
-          </h3>
-          <p className="text-gray-600">
-            {hasActiveFilters() 
-              ? "Try adjusting your filters or search criteria" 
-              : "Try adjusting your search criteria"
-            }
-          </p>
-          {hasActiveFilters() && (
-            <button
-              onClick={clearFilters}
-              className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Clear Filters
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {filteredAndSortedDoctors?.map((doctor) => (
-            <DoctorCard
-              key={doctor.doctorId}
-              doctor={doctor}
-              availableSlots={getAvailableSlots(doctor.id)}
-              onBookAppointment={handleBookAppointment}
-              onViewProfile={handleBookAppointment}
-              onCall={handleCall}
-              onMessage={handleMessage}
-              className="h-fit"
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Load More Button */}
-      {filteredAndSortedDoctors && filteredAndSortedDoctors.length > 0 && (
-        <div className="text-center mt-8">
-          <button className="px-6 py-3 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors font-medium">
-            Load More Doctors
-          </button>
-        </div>
-      )}
-    </main>
+    </div>
   );
 };
 

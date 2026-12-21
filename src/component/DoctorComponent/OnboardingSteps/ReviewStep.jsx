@@ -3,7 +3,7 @@ import React,{useState, useEffect} from 'react';
 import { User, Briefcase, GraduationCap, Clock, FileText,Shield, Check, AlertTriangle,Edit, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const ReviewStep = ({ doctorData, updateData, onNavigateToStep, onValidationChange }) => {
-  console.log(doctorData);
+  
   const [expandedSections, setExpandedSections] = useState({});
   const [focusedAgreement, setFocusedAgreement] = useState(null);
   

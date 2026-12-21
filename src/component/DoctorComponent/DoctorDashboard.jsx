@@ -39,7 +39,7 @@ const DoctorDashboard = () => {
       setTotalAppointmentsLength(response.data || 0);
       setTotalRevenue(response.data * consultationFees || 0);
     } catch (error) {
-      console.error("Error fetching total appointments:", error);
+      console.warn("Request failed");
       setTotalAppointmentsLength(0);
     }
   };
@@ -63,19 +63,19 @@ const DoctorDashboard = () => {
         `/appointment/doctor/appointments/${doctorId}?${params.toString()}`
       );
 
-      const { totalElements, totalPages, number, first, last } = response.data.page;
+      const { totalElements, totalPages, number, first, last } = response.data.page ?? response.data;
     
-      setTodayAppointments(response?.data?.content || []);
+      setTodayAppointments(response?.data?.content ?? Object.values(response?.data?._embedded ?? {})[0] ?? []);
       setPaginationInfo({
         totalElements: totalElements || 0,
         totalPages: totalPages || 0,
         number: number || 0,
         size: size,
-        first: first ?? true,
-        last: last ?? true,
+        first: first ?? (number === 0),
+        last: last ?? (number + 1 >= totalPages),
       });
     } catch (error) {
-      console.error("Error fetching today's appointments:", error);
+      console.warn("Request failed");
       setTodayAppointments([]);
       setPaginationInfo({
         totalElements: 0,

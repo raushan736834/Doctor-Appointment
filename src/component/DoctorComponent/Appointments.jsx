@@ -79,19 +79,19 @@ export default function Appointments() {
       );
 
       const {  totalElements, totalPages, number, first, last } =
-        response.data.page;      
+        response.data.page ?? response.data;      
 
-      setTodayAppointments(response?.data?.content || []);
+      setTodayAppointments(response?.data?.content ?? Object.values(response?.data?._embedded ?? {})[0] ?? []);
       setPaginationInfo({
         totalElements: totalElements || 0,
         totalPages: totalPages || 0,
         number: number || 0,
         size: size,
-        first: first ?? true,
-        last: last ?? true,
+        first: first ?? (number === 0),
+        last: last ?? (number + 1 >= totalPages),
       });
     } catch (error) {
-      console.error("Error fetching today's appointments:", error);
+      console.warn("Request failed");
       setTodayAppointments([]);
       setPaginationInfo({
         totalElements: 0,
@@ -118,14 +118,14 @@ export default function Appointments() {
   };
 
   const handleReschedule = (appointment) => {
-    console.log("Opening reschedule modal for:", appointment);
+    
     setSelectedAppointment(appointment);
     setShowRescheduleModal(true);
     setOpenMenuIndex(null);
   };
 
   const handleRescheduleSuccess = async (updatedAppointment) => {
-    console.log("Appointment rescheduled successfully", updatedAppointment);
+    
     setShowRescheduleModal(false);
     setSelectedAppointment(null);
     
@@ -150,7 +150,7 @@ export default function Appointments() {
   };
 
   const handleCancelAppointment = (appointment) => {
-    console.log("Opening cancel modal for:", appointment);
+    
     setSelectedAppointment(appointment);
     setShowCancelModal(true);
     setOpenMenuIndex(null);
@@ -170,7 +170,7 @@ export default function Appointments() {
         api,
         (appointment, reason) => {
           // Success callback
-          console.log(`Appointment cancelled successfully. Reason: ${reason}`);
+          
 
           // Update the appointments list to reflect the cancellation
           setTodayAppointments((prevList) =>
@@ -186,7 +186,7 @@ export default function Appointments() {
         },
         (error, appointment) => {
           // Error callback
-          console.error("Cancellation failed:", error);
+          console.warn("Request failed");
           setShowCancelModal(false);
           setSelectedAppointment(null);
         }
@@ -202,7 +202,7 @@ export default function Appointments() {
   };
 
   const handleView = (appointment) => {
-    console.log("View details for:", appointment);
+    
     setOpenMenuIndex(null);
   };
 
@@ -225,7 +225,7 @@ export default function Appointments() {
       setIsLoading,
       api,
       (appointment) => {
-        console.log("Appointment marked as completed successfully", appointment);
+        
 
         setTodayAppointments((prevList) =>
           prevList.map((appt) =>

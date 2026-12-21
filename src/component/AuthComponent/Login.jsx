@@ -39,7 +39,6 @@ const Login = () => {
     setIsLoading(true);
     try {
       const { success, data } = await login(values.email, values.password);
-      console.log(data)
       if (!success) {
         throw new Error(data?.error || 'Login failed');
       }
@@ -54,7 +53,9 @@ const Login = () => {
       const fullname = data?.fullname || data?.user?.fullname || '';
       const accountStatus = data?.accountStatus || data?.user?.accountStatus;
 
-      if (roles.includes(ROLES.doctor) && accountStatus === "COMPLETE") {
+      if (roles.includes("ADMIN")) {
+        navigate("/admin/dashboard", {replace:true});
+      } else if (roles.includes(ROLES.doctor) && accountStatus === "COMPLETE") {
         toast({
           position: "top-right",
           title: "Login successful!",
@@ -65,7 +66,7 @@ const Login = () => {
           containerStyle: { marginTop: 20, marginRight: 5 },
         });
         navigate("/doctor/dashboard", { replace: true });
-      } else if(roles.includes(ROLES.doctor) && accountStatus === "PENDING"){
+      } else if(roles.includes(ROLES.doctor) && ["PENDING","REJECTED"].includes(accountStatus)){
         toast({
           position: "top-right",
           title: "Login successful!",
@@ -75,7 +76,7 @@ const Login = () => {
           isClosable: true,
           containerStyle: { marginTop: 20, marginRight: 5 },
         });
-        console.log("navigating to the after review page");
+        
         navigate("/doctor/afterReview",{state: {doctor: data}}, { replace: true });
       }
       else if (roles.includes(ROLES.doctor)) {
@@ -97,7 +98,7 @@ const Login = () => {
         }
       }
     } catch (err) {
-      console.error(err);
+      console.warn("Request failed");
       const backendMessage =
       err.response?.data?.message || err.message || "Login Failed";
       setErrors({ server: backendMessage });
@@ -330,7 +331,7 @@ const Login = () => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         @keyframes shake {
           0%,
           100% {

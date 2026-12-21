@@ -16,25 +16,23 @@ export const cancelAppointment = async (
   try {
     // Cancel the appointment
     const cancelData = {
-      cancelledBy: "PATIENT",
+      reason: "Cancelled by patient",
       appointmentId: appointment.appointmentId,
     };
 
-    console.log("Cancelling appointment:", appointment.appointmentId);
-    console.log("Cancel data:", cancelData)
+    
+    
     const response = await api.put(
       `appointment/common/cancel-appointment`,
       cancelData
     );
-    console.log(response);
+    
     if (response?.success) {
       // Show success toast
       toast({
         position: "top-center",
-        title: "Appointment Successfully Cancelled!",
-        description: `Your appointment with ${
-          appointment.doctor?.doctorName || "the doctor"
-        } has been cancelled`,
+        title: response.data?.status === "CANCEL_PENDING" ? "Cancellation pending" : "Appointment cancelled",
+        description: response.message,
         status: "success",
         duration: 1500,
         isClosable: true,
@@ -51,7 +49,7 @@ export const cancelAppointment = async (
       throw new Error("Appointment cancellation failed");
     }
   } catch (error) {
-    console.error("Error cancelling appointment:", error);
+    console.warn("Request failed");
 
     // Show error toast
     toast({
@@ -99,7 +97,7 @@ export const cancelAppointmentByDoctor = async (
   try {
     // Cancel the appointment with doctor reason
     const cancelData = {
-      cancelledBy: "DOCTOR",
+
       appointmentId: appointment.appointmentId || appointment.id,
       reason: cancelReason.trim(),
     };
@@ -113,10 +111,8 @@ export const cancelAppointmentByDoctor = async (
       // Show success toast
       toast({
         position: "top-center",
-        title: "Appointment Successfully Cancelled!",
-        description: `Appointment with ${
-          appointment.fullName || appointment.patientName
-        } has been cancelled. Patient will be notified.`,
+        title: response.data?.status === "CANCEL_PENDING" ? "Cancellation pending" : "Appointment cancelled",
+        description: response.message,
         status: "success",
         duration: 2000,
         isClosable: true,
@@ -133,7 +129,7 @@ export const cancelAppointmentByDoctor = async (
       throw new Error("Appointment cancellation failed");
     }
   } catch (error) {
-    console.error("Error cancelling appointment:", error);
+    console.warn("Request failed");
 
     // Show error toast
     toast({
@@ -172,7 +168,7 @@ export const markAppointmentAsCompleted = async (
   setIsLoading(true);
 
   try {
-    const response = await api.get(`/appointment/doctor/mark-complete/${appointment.appointmentId}`);
+    const response = await api.put(`/appointment/doctor/mark-complete/${appointment.appointmentId}`);
     if(response.success){
       toast({
         position: "top-center",
@@ -191,11 +187,13 @@ export const markAppointmentAsCompleted = async (
       throw new Error("Appointment completion failed");
     }
   } catch (error) {
-    console.error("Error marking appointment as completed:", error);
+    console.warn("Request failed");
     toast({
       position: "top-center",
       title: "Appointment Completion Failed",
-      description: error.response?.data || "Please try again later",
+      description: error.status===409
+        ? "Check that the visit has started and is still active. Refresh the appointment list."
+        : "Please try again later",
       status: "error",
       duration: 1500,
       isClosable: true,

@@ -5,11 +5,10 @@ import AppointmentForm from "../UserComponent/AppointmentForm";
 import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
 const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, rescheduledBy }) => {
   const [newData, setNewData] = useState({ id: "", slotId: "", slotTime: "", slotDate: "", displayTime: "" });
-  console.log(selectedAppointment)
+  
   const {user} = useAuthWithAxios();
   const doctorId = user?.doctorId || selectedAppointment?.doctorId;
-  console.log(user)
-  console.log(doctorId);
+  
   const [isLoading, setIsLoading] = useState(false);
   const toast = useToast();
   const api = useApiService();
@@ -25,83 +24,46 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
     });
   };
 
+  // Serialize changes so an old release never races a new hold on the same slot.
+  const queue = useRef(Promise.resolve());
+  const version = useRef(0);
+  const [locking, setLocking] = useState(false);
+  const release = async () => {
+    const slotId = previousSlotIdRef.current;
+    previousSlotIdRef.current = null;
+    if (slotId) await api.post("/api/slots/unlock", {slotId}).catch(() => {});
+  };
+  useEffect(() => () => {
+    version.current++;
+    queue.current = queue.current.then(release);
+  }, [api]);
+
+  const handleRescheduleApi = (selection) => {
+    if (isLoading) return;
+    const request = ++version.current;
+    setNewData({});
+    setLocking(true);
+    queue.current = queue.current.then(async () => {
+      try {
+        await release();
+        if (request !== version.current || !selection?.slotId) return;
+        const {slotId, appointmentId} = selection;
+        const result = await api.post("/api/slots/lock", {slotId});
+        if (!result?.success) throw new Error();
+        previousSlotIdRef.current = slotId;
+        if (request === version.current) setNewData({...selection, id:appointmentId});
+      } catch {
+        if (request === version.current) toast({title:"Could not reserve that slot. Choose another.",status:"error"});
+      } finally {
+        if (request === version.current) setLocking(false);
+      }
+    });
+  };
+
   if (!selectedAppointment) return null;
 
-  // Unlock slot when component unmounts (modal closes or navigates away) or when slotId changes
-  useEffect(() => {
-    // Capture current slotId in closure for cleanup
-    const slotIdToUnlock = newData.slotId;
-    
-    // Update ref for tracking
-    previousSlotIdRef.current = slotIdToUnlock;
-    
-    // Cleanup: unlock the slot that was current when this effect ran
-    // - When slotId changes: unlocks the previous slotId (before change)
-    // - When component unmounts: unlocks the current slotId
-    return () => {
-      if (slotIdToUnlock) {
-        api.post("/api/slots/unlock", { slotId: slotIdToUnlock }).catch(console.error);
-      }
-    };
-  }, [newData.slotId, api]);
-
-  const unlockSlot = async (slotId) => {
-    if (!slotId) return;
-    try {
-      await api.post("/api/slots/unlock", { slotId });
-    } catch (error) {
-      console.error("Error unlocking slot:", error);
-    }
-  };
-
-  const handleSlotSelect = async (slot) => {
-    try {
-      const response = await api.post("/api/slots/lock", {
-        slotId: slot.slotId
-      });
-
-      if (response.status === 200) {
-        return true;
-      }
-    } catch (error) {
-      toast({
-        title: "Slot already taken",
-        status: "error",
-        position: "top-right",
-      });
-      return false;
-    }
-  };
-
-  const handleRescheduleApi = async ({ appointmentId, slotId, slotTime, slotDate, displayTime }) => {
-    // Unlock previous slot if user is changing to a different slot
-    if (newData.slotId && newData.slotId !== slotId) {
-      await unlockSlot(newData.slotId);
-    }
-
-    // Lock the slot when user selects a time
-    const lockSuccess = await handleSlotSelect({
-      slotId,
-      slotDate,
-      slotTime,
-      displayTime
-    });
-    
-    // Only update state if slot lock was successful
-    if (lockSuccess) {
-      setNewData({
-        id: appointmentId,
-        slotId: slotId,
-        slotTime: slotTime,
-        slotDate: slotDate,
-        displayTime: displayTime,
-        rescheduledBy: rescheduledBy
-      });
-    }
-  };
-  
   const confirmRescheduleAppointment = async () => {
-    console.log(newData)
+    
     if (!newData.slotId) {
       alert("Please select a time slot");
       return;
@@ -110,13 +72,13 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
     try {
       const data = {
         appointmentId: newData.id,
-        newSlotId: newData.slotId,
-        rescheduledBy: newData.rescheduledBy
+        newSlotId: newData.slotId
       };
 
       const response = await api.put('appointment/common/reschedule-appointment', data);
-      console.log(response);
+      
       if (response.success) {
+        previousSlotIdRef.current = null;
         toast({
           position: "top-right",
           title: "Appointment Reschedule successfully",
@@ -140,7 +102,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
         onClose();
       }
     } catch (error) {
-      console.error("Error rescheduling appointment:", error);
+      console.warn("Request failed");
       alert("Error rescheduling appointment. Please try again.");
     } finally {
       setIsLoading(false);
@@ -167,14 +129,8 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
               </div>
             </div>
             <button
-              onClick={async () => {
-                // Unlock slot when closing modal via X button
-                if (newData.slotId) {
-                  await unlockSlot(newData.slotId);
-                }
-                onClose();
-              }}
-              className="text-white/80 hover:text-white transition-colors"
+              onClick={onClose}
+              disabled={isLoading} className="text-white/80 hover:text-white transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
@@ -194,7 +150,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
           </div>
 
           {/* New Appointment Selection */}
-         { console.log(selectedAppointment)}
+         
           <div className="bg-gray-50 rounded-xl p-4">
             <h4 className="text-lg font-semibold text-gray-800 mb-4">Select New Date & Time</h4>
             <AppointmentForm
@@ -209,13 +165,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
           {/* Action Buttons */}
           <div className="flex space-x-3 mt-6">
             <button
-              onClick={async () => {
-                // Unlock slot when canceling/closing modal
-                if (newData.slotId) {
-                  await unlockSlot(newData.slotId);
-                }
-                onClose();
-              }}
+              onClick={onClose}
               disabled={isLoading}
               className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
@@ -223,7 +173,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
             </button>
             <button
               onClick={confirmRescheduleAppointment}
-              disabled={isLoading || !newData.slotId}
+              disabled={isLoading || locking || !newData.slotId}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl font-medium shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {isLoading ? (

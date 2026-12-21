@@ -15,26 +15,48 @@ import {
   Building2,
   GraduationCap,
   Edit3,
+  Check,
+  ShieldCheck,
+  ArrowRight,
+  Lock,
+  Zap,
+  Headset,
+  XCircle,
+  X,
+  Info,
+  Wallet,
+  Smartphone
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import useDate from "../../hooks/useDate";
 import useRazorpayScript from "../../hooks/useRazorpayScript";
 import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
 import { CoolLoader } from "../Common/LoaderApp";
+import "./AppointmentDetails.css";
 
 const FETCH_DOCTOR_DATA = "/api/public/getDoctor";
-const BOOKED_URL = "/appointment/user/book-appointment";
+import { createBookingSubmitter } from "../../booking";
 
-const AppointmentDetails = () => {
+const AppointmentDetails = ({reservation}) => {
   const api = useApiService();
   const errRef = useRef();
+  const successPanelRef = useRef();
+  const paymentSectionRef = useRef();
+  const clinicCardRef = useRef();
   const { user } = useAuthWithAxios();
   const [errMsg, setErrMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data } = useDate();
-  const date = data.selectedDate;
-  const time = data.selectedTimeSlot;
-  const slotId = data.slotId;
+  const [isSuccess, setIsSuccess] = useState(false);
+  const { data: manualSelection, setData } = useDate();
+  const data = reservation ?? manualSelection;
+  const [reconcile, setReconcile] = useState(false);
+  const selection = useRef(data);
+  useEffect(() => {
+    if (!reservation && (isSuccess || reconcile)) setData(null);
+  }, [isSuccess, setData, reconcile, reservation]);
+  const date = selection.current?.selectedDate;
+  const time = selection.current?.selectedTimeSlot;
+  const slotId = data?.slotId;
   const [specialization, setSpecialization] = useState("");
   const [doctorData, setDoctorData] = useState({});
   const { id } = useParams();
@@ -44,43 +66,21 @@ const AppointmentDetails = () => {
   const fetchUserFullname = user?.fullname;
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [pendingPaymentData, setPendingPaymentData] = useState(null);
+  const [paymentError, setPaymentError] = useState(false);
+  const [clinicCardPulse, setClinicCardPulse] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [bookingId, setBookingId] = useState(null);
   const navigate = useNavigate();
 
   useRazorpayScript();
 
-  const fetchDoctorDetails = async () => {
-    setIsLoading(true);
-    try {
-      const response = await api.get(`${FETCH_DOCTOR_DATA}/${id}`);
-      const data = response?.data;
-      setDoctorData(data);
-      setSpecialization(data?.professional?.specialization);
-    } catch (err) {
-      // Handle thrown errors (including 403 and other backend errors)
-      const errorMessage = err.message || `Failed to fetch doctor details`;
-      setError(errorMessage);
-      setErrMsg(errorMessage);
-      console.error('Error fetching doctor details:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchDoctorDetails();
-  }, [id]);
-
-  const [formData, setFormData] = useState({
-    fullName: "" || fetchUserFullname,
-    patientFullName: "",
-    patientEmail: "",
-    phone: "",
-  });
-
   const formatDate = (dateString) => {
     // Attach current year (or custom year if needed)
     const currentYear = new Date().getFullYear();
-    const date = new Date(`${dateString} ${currentYear}`);
+    const date = reservation ? new Date(dateString + "T12:00:00") : new Date(`${dateString} ${currentYear}`);
+    if (!reservation && date.getMonth() === 0 && new Date().getMonth() === 11) date.setFullYear(currentYear + 1);
 
     return date.toLocaleDateString("en-US", {
       weekday: "long", // e.g., Tuesday
@@ -90,51 +90,177 @@ const AppointmentDetails = () => {
     });
   };
 
-  const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const fetchDoctorDetails = async () => {
+    setIsLoading(true);
+    try {
+      const response = await api.get(`${FETCH_DOCTOR_DATA}/${id}`);
+      const data = response?.data;
+      if (reservation && (data?.doctorId !== id || !(data.professional?.consultationFees > 0))) {
+        throw new Error("Invalid clinic details");
+      }
+      setDoctorData(data);
+      setSpecialization(data?.professional?.specialization);
+    } catch (err) {
+      // Handle thrown errors (including 403 and other backend errors)
+      const errorMessage = err.message || `Failed to fetch doctor details`;
+      setError(errorMessage);
+      setErrMsg(errorMessage);
+      console.warn("Request failed");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  function uuid() {
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === "x" ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
+  useEffect(() => {
+    fetchDoctorDetails();
+  }, [id, reservation]);
+
+  const [formData, setFormData] = useState({
+    fullName: fetchUserFullname || "",
+    patientFullName: "",
+    patientEmail: "",
+    phone: "",
+  });
+
+  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+  const [toast, setToast] = useState({ show: false, type: "error", title: "", message: "" });
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (toast.show) {
+      const timer = setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast.show]);
+
+  useEffect(() => {
+    let timer;
+    if (Object.values(touched).some((t) => t)) {
+      setIsSaving(true);
+      timer = setTimeout(() => setIsSaving(false), 2000);
+    }
+    return () => clearTimeout(timer);
+  }, [formData, touched]);
+
+  useEffect(() => {
+    if (isSuccess && successPanelRef.current) {
+      successPanelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [isSuccess]);
+
+  // Agent reservations retain the original Spring hold deadline, including on reload.
+  useEffect(() => {
+    if ((!data?.heldAt && !data?.expiresAt) || isSuccess) return;
+    const remaining = (data.expiresAt ?? data.heldAt + 300000) - Date.now();
+    const timer = setTimeout(() => setSessionExpired(true), Math.max(0, remaining));
+    return () => clearTimeout(timer);
+  }, [data, isSuccess]);
+
+  const validateField = (field, value, pType = selectedPatient) => {
+    let error = "";
+    if (field === "fullName" || field === "patientFullName") {
+      if (!value.trim()) {
+        error = "Name is required";
+      } else if (value.trim().length < 3) {
+        error = "Name must be at least 3 characters";
+      } else if (!/^[a-zA-Z\s]*$/.test(value)) {
+        error = "Name can only contain letters and spaces";
+      }
+    } else if (field === "patientEmail") {
+      if (pType === "someone-else") {
+        if (!value.trim()) {
+          error = "Email is required";
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+          error = "Please enter a valid email address";
+        }
+      }
+    } else if (field === "phone") {
+      if (value.trim() && !/^\d{10}$/.test(value)) {
+        error = "Phone number must be exactly 10 digits";
+      }
+    }
+    return error;
+  };
+
+  const handleBlur = (field) => {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+    const value = field === "patientEmail" ? formData.patientEmail : (field === "fullName" ? formData.fullName : (field === "patientFullName" ? formData.patientFullName : formData.phone));
+    const error = validateField(field, value);
+    setErrors((prev) => ({ ...prev, [field]: error }));
+  };
+
+  const handleInputChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (touched[field]) {
+      const error = validateField(field, value);
+      setErrors((prev) => ({ ...prev, [field]: error }));
+    }
+  };
+
+  const validateAllFields = () => {
+    const newErrors = {};
+    if (selectedPatient === "myself") {
+      newErrors.fullName = validateField("fullName", formData.fullName);
+    } else {
+      newErrors.patientFullName = validateField("patientFullName", formData.patientFullName);
+      newErrors.patientEmail = validateField("patientEmail", formData.patientEmail);
+    }
+    newErrors.phone = validateField("phone", formData.phone);
+    
+    setErrors(newErrors);
+    
+    // Mark all as touched
+    setTouched({
+      fullName: true,
+      patientFullName: true,
+      patientEmail: true,
+      phone: true
     });
-  }
+
+    const hasErrors = Object.values(newErrors).some(err => err !== "");
+    return !hasErrors;
+  };
+
+  const submitBooking = React.useMemo(() => createBookingSubmitter(api), [api]);
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isSuccess) return;
+    if (reservation && Date.now() >= reservation.expiresAt) return setSessionExpired(true);
+    
+    if (!validateAllFields()) {
+      setToast({
+        show: true,
+        type: "error",
+        title: "Validation Error",
+        message: "Please fill in all required fields correctly."
+      });
+      // Scroll to first error
+      setTimeout(() => {
+        const errorNode = document.querySelector('.co-input.error');
+        if (errorNode) {
+          errorNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 100);
+      return;
+    }
+
     setIsSubmitting(true);
     setErrMsg("");
-    setIsLoading(true);
 
     try {
-      const receipt = uuid();
-      const appointmentId = uuid();
-
       const appointmentBooking = {
-        email: selectedPatient === "myself" ? email : formData.patientEmail,
-        fullName:
-          selectedPatient === "myself"
-            ? formData.fullName
-            : formData.patientFullName,
-        patientEmail:
-          selectedPatient === "someone-else" ? formData.patientEmail : "",
-        selectedPayment:
-          selectedPayment === "online" ? "Online Payment" : "Pay at Clinic",
+        fullName: selectedPatient === "myself" ? formData.fullName : formData.patientFullName,
+        patientEmail: selectedPatient === "myself" ? email : formData.patientEmail,
+        selectedPayment: selectedPayment === "online" ? "ONLINE" : "CASH",
+        selectedPatient: selectedPatient === "myself" ? "SELF" : "OTHER",
         phone: formData.phone,
-        selectedPatient:
-          selectedPatient === "myself" ? fetchUserFullname : "someone else",
       };
 
       if (selectedPayment === "online") {
-        // Online Payment with Razorpay
-        const paymentInitData = {
-          amount: doctorData?.professional?.consultationFees * 100, // paise
-          currency: "INR",
-          receipt: receipt,
-        };
-
+        const paymentInitData = {slotId};
         const razorResponse = await api.post(
           "/api/payment/create-order",
           paymentInitData
@@ -143,140 +269,129 @@ const AppointmentDetails = () => {
 
         if (!window.Razorpay) {
           setErrMsg("Razorpay SDK not loaded");
+          setIsSubmitting(false);
           return;
         }
 
-        const options = {
-          key,
-          amount,
-          currency,
-          name: "HeyDoctor",
-          description: "Consultation Fee",
-          image: "/logo.png",
-          order_id: orderId,
-          handler: async function (response) {
-            const {
-              razorpay_payment_id,
-              razorpay_order_id,
-              razorpay_signature,
-            } = response;
-
-            const verificationData = {
-              razorpay_payment_id,
-              razorpay_order_id,
-              razorpay_signature,
-            };
-
-            const verifyResponse = await api.post(
-              "/api/payment/verify",
-              verificationData
-            );
-
-            if (!verifyResponse?.success) {
-              setErrMsg("Payment verification failed!");
-              setIsSubmitting(false);
-              setIsLoading(false);
-              return;
-            }
-
-            try {
-              const body = {
-                slotId: slotId,
-                formData: appointmentBooking,
-                payment: {
-                  receiptId: receipt,
-                  paymentId: razorpay_payment_id,
-                  orderId: razorpay_order_id,
-                  doctorId: id,
-                },
-              };
-
-              console.log("Sending payload:", body);
-              setIsLoading(true);
-              await api.post(BOOKED_URL, body);
-              console.log("Booking successful");
-              navigate("/thankyou", {
-                  state: {
-                    date,
-                    time,
-                    doctorName:
-                      doctorData?.firstName + " " + doctorData?.lastName,
-                    clinicName: doctorData?.clinicInfos?.clinicName,
-                  },
-                  replace: true,
-                });
-            } catch (err) {
-              console.error("Booking error:", err);
-              const errorMessage = err.message || `Booking failed (Status: ${err.status || 'Unknown'})`;
-              setErrMsg(errorMessage);
-              setIsSubmitting(false);
-              setIsLoading(false);
-            }
-          },
-          prefill: {
-            name: appointmentBooking.fullName,
-            email: appointmentBooking.email,
-            contact: formData.phone,
-          },
-          notes: {
-            appointmentId,
-            doctorId: id,
-          },
-          theme: {
-            color: "#6B46C1",
-          },
-          modal: {
-            ondismiss: function () {
-              setErrMsg("Payment cancelled. Please try again.");
-              setIsSubmitting(false);
-              setIsLoading(false);
-            },
-          },
-        };
-
-        const rzp = new window.Razorpay(options);
-        rzp.open();
+        // Step 2: Store order data and open the custom payment modal
+        setPendingPaymentData({ orderId, amount, currency, key, appointmentBooking });
+        setIsSubmitting(false);
+        setShowPaymentModal(true);
       } else {
         // Pay at Clinic flow
         try {
-          const body = {
-            slotId: slotId,
-            formData: appointmentBooking,
-            payment: null,
-          };
-
-          console.log("Sending payload:", body);
-          await api.post(BOOKED_URL, body);
-          console.log("Booking successful");
-          navigate("/thankyou", {
-            state: {
-              date,
-              time,
-              doctorName: doctorData?.firstName + " " + doctorData?.lastName,
-              clinicName: doctorData?.clinicInfos?.clinicName,
-            },
-            replace: true,
-          });
+          setBookingId(await submitBooking(slotId, appointmentBooking));
+          setIsSuccess(true);
+          setIsSubmitting(false);
         } catch (err) {
-          console.error("Booking error:", err);
+          console.warn("Request failed");
           const errorMessage = err.message || `Booking failed (Status: ${err.status || 'Unknown'})`;
           setErrMsg(errorMessage);
           setIsSubmitting(false);
-          setIsLoading(false);
         }
       }
     } catch (err) {
-      console.error("Error in handleSubmit:", err);
+      console.warn("Request failed");
       const errorMessage = err.message || 
                           (err.status === 500 
                             ? "Internal Server Error" 
                             : `Booking Failed (Status: ${err.status || 'Unknown'})`);
       setErrMsg(errorMessage);
       errRef.current?.focus();
-    } finally {
       setIsSubmitting(false);
-      setIsLoading(false);
     }
+  };
+
+  // Opens Razorpay with the chosen payment method pre-selected
+  const handlePayWithMethod = (method) => {
+    if (!pendingPaymentData || isSubmitting) return;
+    if (reservation && Date.now() >= reservation.expiresAt) return setSessionExpired(true);
+    const { orderId, amount, currency, key, appointmentBooking } = pendingPaymentData;
+
+    setShowPaymentModal(false);
+    setIsSubmitting(true);
+
+    const methodConfig = {
+      upi:    { display: { blocks: { upi:    { name: "Pay via UPI",         instruments: [{ method: "upi"    }] } }, sequence: ["block.upi"   ], preferences: { show_default_blocks: false } } },
+      card:   { display: { blocks: { card:   { name: "Pay via Card",        instruments: [{ method: "card"   }] } }, sequence: ["block.card"  ], preferences: { show_default_blocks: false } } },
+      wallet: { display: { blocks: { wallet: { name: "Pay via Wallet",      instruments: [{ method: "wallet" }] } }, sequence: ["block.wallet"], preferences: { show_default_blocks: false } } },
+    };
+
+    const options = {
+      key,
+      amount,
+      currency,
+      name: "HeyDoctor",
+      description: "Consultation Fee",
+
+      order_id: orderId,
+      config: methodConfig[method] || undefined,
+      handler: async function (response) {
+        const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = response;
+
+        try {
+          if (razorpay_order_id !== orderId) throw new Error("Unexpected order");
+          const verified = await api.post("/api/payment/verify", {
+            razorpay_payment_id, razorpay_order_id, razorpay_signature,
+          });
+          if (!verified?.success) throw new Error("Verification failed");
+          setBookingId(await submitBooking(slotId, appointmentBooking, orderId));
+          setIsSuccess(true);
+          setPendingPaymentData(null);
+        } catch {
+          setReconcile(true);
+        } finally {
+          setIsSubmitting(false);
+        }
+      },
+      prefill: {
+        name: appointmentBooking.fullName,
+        email: appointmentBooking.patientEmail,
+        contact: appointmentBooking.phone,
+      },
+
+      theme: { color: "#14b8a6" },
+      modal: {
+        ondismiss: function () {
+          setPaymentError(true);
+          setIsSubmitting(false);
+          setToast({
+            show: true,
+            type: "payment_error",
+            title: "Payment Failed",
+            message: "We couldn't process your payment. You can retry or choose another payment method.",
+          });
+        },
+      },
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.open();
+  };
+
+  // Switches payment to clinic, scrolls & pulses the card
+  const handleSwitchToClinic = () => {
+    setToast(prev => ({ ...prev, show: false }));
+    setPaymentError(false);
+    setSelectedPayment("clinic");
+    setTimeout(() => {
+      if (paymentSectionRef.current) {
+        paymentSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setClinicCardPulse(true);
+      setTimeout(() => setClinicCardPulse(false), 1200);
+    }, 100);
+  };
+
+  const handleClosePaymentModal = () => {
+    setShowPaymentModal(false);
+    setIsSubmitting(false);
+    setToast({
+      show: true,
+      type: "info",
+      title: "Payment Cancelled",
+      message: "You can retry or choose Pay at Clinic.",
+    });
   };
 
   const isFormValid = () => {
@@ -290,166 +405,157 @@ const AppointmentDetails = () => {
     }
   };
 
+  if (reconcile) return <section role="alert" className="p-8">
+    Payment received a response but booking could not be confirmed. Do not pay again.
+    Check <Link to="/booking-details">My Appointments</Link> or contact support
+    with order {pendingPaymentData?.orderId}.
+  </section>;
+  if (!isSuccess && !isSubmitting && (!slotId || String(data?.doctorId) !== id || sessionExpired)) {
+    return <section className="p-8">Select a new appointment slot. <Link to="/">Find a doctor</Link></section>;
+  }
+  if (reservation && error) {
+    return <p role="alert">Unable to load clinic fees. Please reload to verify your reservation.</p>;
+  }
+  if (reservation && !doctorData?.doctorId) return <CoolLoader />;
   if (isLoading) {
     return <CoolLoader />;
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 py-8">
-      {/* Animated background elements */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-200/30 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
-      </div>
+    <div className="co-page-bg">
+      <div className="co-page-container">
 
-      {/* Main Content */}
-      <div className="relative max-w-6xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Booking Flow Progress Indicator */}
+        <div className="co-progress-wrap">
+          {/* Step 1: Select Doctor (Completed) */}
+          <div className="co-step-item completed">
+            <div className="co-step-circle">
+              <Check className="w-5 h-5" strokeWidth={3} />
+            </div>
+            <span className="co-step-label">Select Doctor</span>
+          </div>
+
+          <div className="co-connecting-line completed"></div>
+
+          {/* Step 2: Pick Date & Time (Completed) */}
+          <div className="co-step-item completed">
+            <div className="co-step-circle">
+              <Check className="w-5 h-5" strokeWidth={3} />
+            </div>
+            <span className="co-step-label">Pick Date & Time</span>
+          </div>
+
+          <div className="co-connecting-line"></div>
+
+          {/* Step 3: Confirm Booking (Active) */}
+          <div className="co-step-item active">
+            <div className="co-step-circle">3</div>
+            <span className="co-step-label">Confirm Booking</span>
+          </div>
+        </div>
+
+        {/* Page Header */}
+        <div className="co-page-header">
+          <h1 className="co-page-title">Complete Your Booking</h1>
+          <p className="co-page-subtitle">Review your appointment details and provide patient information</p>
+        </div>
+
+        <div className="co-main-grid">
           {/* Appointment Summary Card */}
-          <div className="space-y-6">
-            <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/30 overflow-hidden transform hover:scale-[1.01] transition-all duration-300">
-              {/* Header with gradient */}
-              <div className="bg-gradient-to-r h-[104px] from-blue-600 via-purple-600 to-pink-600 p-6 text-white relative overflow-hidden">
-                <div className="absolute inset-0 bg-black/10"></div>
-                <div className="relative flex items-center gap-4 mb-4">
-                  <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                    <Stethoscope className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h1 className="text-2xl font-bold">Appointment Summary</h1>
-                    <p className="text-blue-100 text-sm opacity-90">
-                      Review your booking details
-                    </p>
-                  </div>
+          <div className="co-left-col space-y-6">
+            <div className="co-summary-card">
+              {/* Header */}
+              <div className="co-summary-header">
+                <div className="co-sh-icon-wrap">
+                  <Stethoscope className="w-6 h-6 text-white" />
+                </div>
+                <div className="co-sh-text">
+                  <h1 className="co-sh-title">Appointment Summary</h1>
+                  <p className="co-sh-subtitle">Review your booking details</p>
                 </div>
               </div>
 
               {/* Content */}
-              <div className="p-6 space-y-6">
+              <div className="co-summary-body">
                 {/* Date & Time Card */}
-                <div className="relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl"></div>
-                  <div className="relative flex items-center justify-between p-6 bg-white/40 backdrop-blur-sm rounded-2xl border border-blue-100">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                        <Calendar className="w-6 h-6 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="text-sm text-gray-600 font-medium">
-                          Appointment Date & Time
-                        </p>
-                        <p className="font-bold text-gray-900 text-lg">
-                          {formatDate(date)}
-                        </p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <Clock className="w-4 h-4 text-purple-600" />
-                          <span className="text-sm font-semibold text-gray-700">
-                            {time} •{" "}
-                            {/* {period.charAt(0).toUpperCase() + period.slice(1)}{" "} */}
-                            {/* {getPeriodIcon(period)} */}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <Link
-                      to={"/specialist/" + specialization + "/" + id}
-                      className="text-blue-600 hover:text-blue-700 p-2 rounded-xl hover:bg-blue-50 transition-all duration-200"
-                    >
-                      <Edit3 className="w-5 h-5" />
-                    </Link>
+                <div className="co-date-card co-inner-card" style={{ animationDelay: "0.1s" }}>
+                  <div className="co-date-icon">
+                    <Calendar className="w-5 h-5 text-blue-600" />
                   </div>
+                  <div className="co-date-info">
+                    <div className="co-di-label">Appointment Date & Time</div>
+                    <div className="co-di-val">{formatDate(date)}</div>
+                    <div className="co-di-time">
+                      <Clock className="w-3.5 h-3.5" />
+                      {time}
+                    </div>
+                  </div>
+                  <Link
+                    to={"/specialist/" + specialization + "/" + id}
+                    className="co-edit-btn"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </Link>
                 </div>
 
                 {/* Doctor Info Card */}
-                <div className="bg-white/60 backdrop-blur-sm rounded-2xl border border-gray-200/50 overflow-hidden shadow-lg">
-                  <div className="flex gap-4 p-6">
-                    <div className="w-24 h-24 bg-gradient-to-br from-blue-100 to-purple-100 rounded-2xl overflow-hidden flex-shrink-0 shadow-lg">
-                      {defaultImage ? (
-                        <img
-                          src={defaultImage || doctorData.profilePhoto}
-                          alt={doctorData.doctorName}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.target.style.display = "none";
-                            e.target.nextElementSibling.style.display = "flex";
-                          }}
-                        />
-                      ) : null}
-                      <div className="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl">
-                        {doctorData.firstName?.charAt(0) || "D"}
-                      </div>
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-bold text-xl text-gray-900 mb-2">
-                        {doctorData?.firstName + " " + doctorData?.lastName}
-                      </h3>
-                      <p className="text-blue-600 font-semibold text-base mb-3">
-                        {specialization}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                        {doctorData?.doctorEducation?.map((qual, index) => (
-                          <div
-                            key={index}
-                            className="flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-lg"
-                          >
-                            <GraduationCap className="w-4 h-4 text-blue-500" />
-                            <span className="font-medium">
-                              {qual.degreeName}
-                            </span>
-                          </div>
-                        ))}
-                        <div className="flex items-center gap-1 bg-green-50 px-2 py-1 rounded-lg">
-                          <Stethoscope className="w-4 h-4 text-green-500" />
-                          <span className="font-medium">
-                            {doctorData?.professional?.yearOfExp} + years
-                          </span>
+                <div className="co-doc-card co-inner-card" style={{ animationDelay: "0.2s" }}>
+                  <img
+                    src={defaultImage || doctorData.profilePhoto}
+                    alt={doctorData.doctorName}
+                    className="co-doc-img"
+                    onError={(e) => {
+                      e.target.style.display = "none";
+                      e.target.nextElementSibling.style.display = "flex";
+                    }}
+                  />
+                  <div className="co-doc-details">
+                    <div className="co-doc-name">{doctorData?.firstName + " " + doctorData?.lastName}</div>
+                    <div className="co-doc-spec">{specialization}</div>
+                    <div className="co-doc-tags">
+                      {doctorData?.doctorEducation?.map((qual, index) => (
+                        <div key={index} className="co-doc-tag">
+                          <GraduationCap className="w-3.5 h-3.5" />
+                          {qual.degreeName}
                         </div>
+                      ))}
+                      <div className="co-doc-tag exp">
+                        <Clock className="w-3.5 h-3.5" />
+                        {doctorData?.professional?.yearOfExp} + years
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Clinic Location Card */}
-                <div className="bg-white/60 backdrop-blur-sm rounded-2xl border border-gray-200/50 p-6 shadow-lg">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Building2 className="w-6 h-6 text-green-600" />
+                <div className="co-clinic-card co-inner-card" style={{ animationDelay: "0.3s" }}>
+                  <div className="co-clinic-icon">
+                    <Building2 className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div className="co-clinic-info">
+                    <div className="co-ci-label">Clinic Location</div>
+                    <div className="co-ci-name">{doctorData?.clinicInfos?.clinicName}</div>
+                    <div className="co-ci-addr">
+                      {doctorData?.clinicInfos?.clinicAddress}, {doctorData?.clinicInfos?.clinicCity}
                     </div>
-                    <div className="flex-1">
-                      <h4 className="font-bold text-gray-900 mb-2">
-                        Clinic Location
-                      </h4>
-                      <p className="text-gray-800 font-semibold">
-                        {doctorData?.clinicInfos?.clinicName}
-                      </p>
-                      <p className="text-gray-600">
-                        {doctorData?.clinicInfos?.clinicAddress},{" "}
-                        {doctorData?.clinicInfos?.clinicCity}
-                      </p>
-                      <div className="flex items-center gap-2 mt-3">
-                        <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="text-sm text-green-600 font-medium">
-                          Verified Location
-                        </span>
-                      </div>
+                    <div className="co-ci-verified">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Verified Location</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Consultation Fee Card */}
-                <div className="bg-gradient-to-r from-emerald-500/10 to-green-500/10 backdrop-blur-sm rounded-2xl border border-emerald-200/50 p-6 shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">
-                        <CreditCard className="w-5 h-5 text-emerald-600" />
-                      </div>
-                      <span className="font-semibold text-gray-700 text-lg">
-                        Consultation Fee
-                      </span>
+                <div className="co-fee-card co-inner-card" style={{ animationDelay: "0.4s" }}>
+                  <div className="co-fee-left">
+                    <div className="co-fee-icon">
+                      <CreditCard className="w-5 h-5 text-teal-700" />
                     </div>
-                    <span className="text-3xl font-bold text-emerald-600">
-                      ₹{doctorData?.professional?.consultationFees}
-                    </span>
+                    <span className="co-fee-label">Consultation Fee</span>
+                  </div>
+                  <div className="co-fee-val">
+                    <span className="co-fee-currency">₹</span>
+                    {doctorData?.professional?.consultationFees || "500"}
                   </div>
                 </div>
               </div>
@@ -457,287 +563,548 @@ const AppointmentDetails = () => {
           </div>
 
           {/* Patient Details Form */}
-          <div className="space-y-6">
-            <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/30 overflow-hidden transform hover:scale-[1.01] transition-all duration-300">
+          <div className="co-right-col space-y-6">
+            <div className="co-progress-container">
+              <div className="co-progress-text">Step 3 of 3 — Patient Details</div>
+              <div className="co-progress-bar-bg">
+                <div className="co-progress-bar-fill"></div>
+              </div>
+            </div>
+
+            <div className="co-form-card">
               {/* Form Header */}
-              <div className="bg-gradient-to-r from-purple-600 via-pink-600 to-red-500 p-6 text-white relative overflow-hidden">
-                <div className="absolute inset-0 bg-black/10"></div>
-                <div className="relative flex items-center gap-4">
-                  <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                    <User className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h2 className="text-2xl font-bold">Patient Information</h2>
-                    <p className="text-purple-100 text-sm opacity-90">
-                      Complete your booking details
-                    </p>
-                  </div>
+              <div className="co-form-header">
+                <div className="co-fh-icon-wrap">
+                  <User className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="co-fh-title">Patient Information</h2>
+                  <p className="co-fh-subtitle">Complete your booking details</p>
                 </div>
               </div>
 
               {/* Form Content */}
-              <div className="p-6 space-y-6">
+              <div className="co-form-body">
                 {/* Error Message */}
                 {errMsg && (
                   <div className="flex items-center gap-3 p-4 bg-red-50/80 border-l-4 border-red-500 rounded-xl backdrop-blur-sm">
                     <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
-                    <p
-                      ref={errRef}
-                      className="text-red-700 text-sm font-medium"
-                    >
+                    <p ref={errRef} className="text-red-700 text-sm font-medium">
                       {errMsg}
                     </p>
                   </div>
                 )}
 
                 {/* Patient Selection */}
-                <div className="space-y-4">
-                  <label className="text-sm font-bold text-gray-700">
+                <div>
+                  <label className="co-fs-label">
                     This appointment is for:
                   </label>
-                  <div className="space-y-3">
-                    <label className="flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-blue-400 hover:shadow-lg transition-all duration-200 cursor-pointer group bg-white/50 backdrop-blur-sm">
-                      <input
-                        type="radio"
-                        name="patientType"
-                        value="myself"
-                        checked={selectedPatient === "myself"}
-                        onChange={(e) => setSelectedPatient(e.target.value)}
-                        className="w-5 h-5 text-blue-600 focus:ring-blue-500"
-                      />
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center group-hover:bg-blue-200 transition-colors">
-                          <User className="w-5 h-5 text-blue-600" />
-                        </div>
-                        <span className="font-semibold text-gray-700 text-lg">
-                          {fetchUserFullname} (Myself)
-                        </span>
+                  <div className="co-radio-group">
+                    <div 
+                      className={`co-radio-card ${selectedPatient === "myself" ? "selected" : ""}`}
+                      onClick={() => setSelectedPatient("myself")}
+                      style={{ animationDelay: "0.1s" }}
+                    >
+                      <div className="co-rc-circle">
+                        <div className="co-rc-dot"></div>
                       </div>
-                    </label>
+                      <div className="co-rc-avatar">
+                        <User className="w-5 h-5 co-rc-icon" />
+                      </div>
+                      <span className="co-rc-text">
+                        {fetchUserFullname || "Myself"} (Myself)
+                      </span>
+                    </div>
 
-                    <label className="flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-purple-400 hover:shadow-lg transition-all duration-200 cursor-pointer group bg-white/50 backdrop-blur-sm">
-                      <input
-                        type="radio"
-                        name="patientType"
-                        value="someone-else"
-                        checked={selectedPatient === "someone-else"}
-                        onChange={(e) => setSelectedPatient(e.target.value)}
-                        className="w-5 h-5 text-purple-600 focus:ring-purple-500"
-                      />
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center group-hover:bg-purple-200 transition-colors">
-                          <User className="w-5 h-5 text-purple-600" />
-                        </div>
-                        <span className="font-semibold text-gray-700 text-lg">
-                          Someone Else
-                        </span>
+                    <div 
+                      className={`co-radio-card ${selectedPatient === "someone-else" ? "selected" : ""}`}
+                      onClick={() => setSelectedPatient("someone-else")}
+                      style={{ animationDelay: "0.2s" }}
+                    >
+                      <div className="co-rc-circle">
+                        <div className="co-rc-dot"></div>
                       </div>
-                    </label>
+                      <div className="co-rc-avatar">
+                        <User className="w-5 h-5 co-rc-icon" />
+                      </div>
+                      <span className="co-rc-text">
+                        Someone Else
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {/* Patient Details Form */}
-                <div className="space-y-5">
-                  <h3 className="font-bold text-gray-700 text-base border-b border-gray-200 pb-2">
-                    Required Information:
-                  </h3>
-
+                <div className="co-form-section">
                   {/* Name Field */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700">
-                      {selectedPatient === "myself"
-                        ? "Your Full Name"
-                        : "Patient's Full Name"}
+                  <div className="co-input-group" style={{ animationDelay: "0.3s" }}>
+                    <label className="co-ig-label">
+                      {selectedPatient === "myself" ? "Your Full Name" : "Patient's Full Name"}
                     </label>
-                    <div className="relative group">
-                      <User className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                    <div className={`co-input-wrapper ${errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] ? "error" : ""} ${touched[selectedPatient === "myself" ? "fullName" : "patientFullName"] && !errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] && ((selectedPatient === "myself" ? formData.fullName : formData.patientFullName) || "").length > 0 ? "success" : ""}`}>
+                      {errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] ? (
+                        <AlertCircle className="w-5 h-5 co-input-icon" />
+                      ) : (
+                        <User className="w-5 h-5 co-input-icon" />
+                      )}
                       <input
                         type="text"
-                        placeholder={
-                          selectedPatient === "myself"
-                            ? "Enter your full name"
-                            : "Enter patient's full name"
-                        }
-                        value={
-                          selectedPatient === "myself"
-                            ? formData.fullName
-                            : formData.patientFullName
-                        }
+                        placeholder={selectedPatient === "myself" ? "Enter your full name" : "Enter patient's full name"}
+                        value={selectedPatient === "myself" ? (formData.fullName || "") : (formData.patientFullName || "")}
                         onChange={(e) =>
                           handleInputChange(
-                            selectedPatient === "myself"
-                              ? "fullName"
-                              : "patientFullName",
+                            selectedPatient === "myself" ? "fullName" : "patientFullName",
                             e.target.value
                           )
                         }
-                        className="w-full pl-12 pr-4 py-4 bg-white/60 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 placeholder-gray-500 text-gray-800 font-medium shadow-sm"
+                        onBlur={() => handleBlur(selectedPatient === "myself" ? "fullName" : "patientFullName")}
+                        className={`co-input ${errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] ? "error" : ""} ${touched[selectedPatient === "myself" ? "fullName" : "patientFullName"] && !errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] && ((selectedPatient === "myself" ? formData.fullName : formData.patientFullName) || "").length > 0 ? "success" : ""} ${((selectedPatient === "myself" ? formData.fullName : formData.patientFullName) || "").length > 0 ? "filled" : ""}`}
                         required
                       />
+                      {touched[selectedPatient === "myself" ? "fullName" : "patientFullName"] && !errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] && ((selectedPatient === "myself" ? formData.fullName : formData.patientFullName) || "").length > 0 && (
+                        <CheckCircle className="w-5 h-5 co-success-icon" />
+                      )}
                     </div>
+                    {errors[selectedPatient === "myself" ? "fullName" : "patientFullName"] && (
+                      <div className="co-error-msg">
+                        <AlertCircle className="w-4 h-4" />
+                        {errors[selectedPatient === "myself" ? "fullName" : "patientFullName"]}
+                      </div>
+                    )}
                   </div>
 
                   {/* Email Field */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700">
-                      {selectedPatient === "myself"
-                        ? "Your Email"
-                        : "Patient's Email"}
+                  <div className="co-input-group" style={{ animationDelay: "0.35s" }}>
+                    <label className="co-ig-label">
+                      {selectedPatient === "myself" ? "Your Email" : "Patient's Email"}
                     </label>
-                    <div className="relative group">
-                      <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                    <div className={`co-input-wrapper ${selectedPatient !== "myself" && errors.patientEmail ? "error" : ""} ${selectedPatient !== "myself" && touched.patientEmail && !errors.patientEmail && (formData.patientEmail || "").length > 0 ? "success" : ""}`}>
+                      {selectedPatient !== "myself" && errors.patientEmail ? (
+                        <AlertCircle className="w-5 h-5 co-input-icon" />
+                      ) : (
+                        <Mail className="w-5 h-5 co-input-icon" />
+                      )}
                       <input
                         type="email"
-                        value={
-                          selectedPatient === "myself"
-                            ? email
-                            : formData.patientEmail
-                        }
+                        value={selectedPatient === "myself" ? (email || "") : (formData.patientEmail || "")}
                         onChange={
                           selectedPatient === "someone-else"
-                            ? (e) =>
-                                handleInputChange(
-                                  "patientEmail",
-                                  e.target.value
-                                )
+                            ? (e) => handleInputChange("patientEmail", e.target.value)
+                            : undefined
+                        }
+                        onBlur={
+                          selectedPatient === "someone-else"
+                            ? () => handleBlur("patientEmail")
                             : undefined
                         }
                         readOnly={selectedPatient === "myself"}
-                        placeholder={
-                          selectedPatient === "myself"
-                            ? email
-                            : "Enter patient's email"
-                        }
-                        className={`w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-xl transition-all duration-200 placeholder-gray-500 font-medium shadow-sm ${
-                          selectedPatient === "myself"
-                            ? "bg-gray-50/80 cursor-not-allowed text-gray-600"
-                            : "bg-white/60 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-800"
-                        }`}
-                        required
+                        placeholder={selectedPatient === "myself" ? "Enter your email address" : "Enter patient's email"}
+                        className={`co-input ${selectedPatient !== "myself" && errors.patientEmail ? "error" : ""} ${selectedPatient !== "myself" && touched.patientEmail && !errors.patientEmail && (formData.patientEmail || "").length > 0 ? "success" : ""} ${(selectedPatient === "myself" ? email : formData.patientEmail || "").length > 0 ? "filled" : ""}`}
+                        required={selectedPatient === "someone-else"}
                       />
+                      {selectedPatient !== "myself" && touched.patientEmail && !errors.patientEmail && (formData.patientEmail || "").length > 0 && (
+                        <CheckCircle className="w-5 h-5 co-success-icon" />
+                      )}
                     </div>
+                    {selectedPatient !== "myself" && errors.patientEmail && (
+                      <div className="co-error-msg">
+                        <AlertCircle className="w-4 h-4" />
+                        {errors.patientEmail}
+                      </div>
+                    )}
                   </div>
 
                   {/* Phone Field */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-semibold text-gray-700">
-                      Phone Number{" "}
-                      <span className="text-gray-500 font-normal">
-                        (Optional)
-                      </span>
+                  <div className="co-input-group" style={{ animationDelay: "0.4s" }}>
+                    <label className="co-ig-label">
+                      Phone Number <span className="co-ig-opt">(Optional)</span>
                     </label>
-                    <div className="relative group">
-                      <Phone className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                    <div className={`co-input-wrapper ${errors.phone ? "error" : ""} ${touched.phone && !errors.phone && (formData.phone || "").length > 0 ? "success" : ""}`}>
+                      <div className="co-phone-prefix">+91</div>
                       <input
                         type="tel"
                         placeholder="Enter phone number"
-                        value={formData.phone}
-                        onChange={(e) =>
-                          handleInputChange("phone", e.target.value)
-                        }
-                        className="w-full pl-12 pr-4 py-4 bg-white/60 border-2 border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 placeholder-gray-500 text-gray-800 font-medium shadow-sm"
+                        value={formData.phone || ""}
+                        onChange={(e) => handleInputChange("phone", e.target.value)}
+                        onBlur={() => handleBlur("phone")}
+                        className={`co-input phone-type ${errors.phone ? "error" : ""} ${touched.phone && !errors.phone && (formData.phone || "").length > 0 ? "success" : ""} ${(formData.phone || "").length > 0 ? "filled" : ""}`}
                       />
+                      {touched.phone && !errors.phone && (formData.phone || "").length > 0 && (
+                        <CheckCircle className="w-5 h-5 co-success-icon" />
+                      )}
                     </div>
+                    {errors.phone && (
+                      <div className="co-error-msg">
+                        <AlertCircle className="w-4 h-4" />
+                        {errors.phone}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Payment Options */}
-                <div className="space-y-4">
-                  <label className="text-sm font-bold text-gray-700 border-b border-gray-200 pb-2 block">
+                <div ref={paymentSectionRef}>
+                  <label className="co-po-label">
                     Choose Payment Method:
                   </label>
-                  <div className="space-y-3">
-                    <label className="flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-green-400 hover:shadow-lg transition-all duration-200 cursor-pointer group bg-white/50 backdrop-blur-sm">
-                      <input
-                        type="radio"
-                        name="payment"
-                        value="online"
-                        checked={selectedPayment === "online"}
-                        onChange={(e) => setSelectedPayment(e.target.value)}
-                        className="w-5 h-5 text-green-600 focus:ring-green-500"
-                      />
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center group-hover:bg-green-200 transition-colors">
-                          <CreditCard className="w-5 h-5 text-green-600" />
+                  <div className="co-po-group">
+                    {/* Pay Online */}
+                    <div
+                      className={`co-pay-card online ${selectedPayment === "online" ? "selected" : ""}`}
+                      onClick={() => setSelectedPayment("online")}
+                      style={{ animationDelay: "0.4s" }}
+                    >
+                      <div className="co-pc-radio">
+                        <div className="co-pc-dot"></div>
+                      </div>
+                      <div className="co-pc-icon-wrap">
+                        <CreditCard className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <div className="co-pc-info">
+                        <div className="co-pc-title">
+                          ₹{doctorData?.professional?.consultationFees} Pay Online
+                          <span className="co-pc-badge">Instant</span>
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-gray-800 text-lg">
-                              ₹{doctorData.consultationFees} Pay Online
-                            </span>
-                            <div className="px-2 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">
-                              INSTANT
-                            </div>
-                          </div>
-                          <p className="text-sm text-gray-600 mt-1">
-                            Secure payment • Instant confirmation
-                          </p>
+                        <div className="co-pc-desc">
+                          Secure payment • Instant confirmation
                         </div>
                       </div>
-                    </label>
+                    </div>
 
-                    <label className="flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-blue-400 hover:shadow-lg transition-all duration-200 cursor-pointer group bg-white/50 backdrop-blur-sm">
-                      <input
-                        type="radio"
-                        name="payment"
-                        value="clinic"
-                        checked={selectedPayment === "clinic"}
-                        onChange={(e) => setSelectedPayment(e.target.value)}
-                        className="w-5 h-5 text-blue-600 focus:ring-blue-500 focus:ring-2 "
-                      />
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center group-hover:bg-blue-200 transition-colors">
-                          <Building2 className="w-5 h-5 text-blue-600" />
+                    {/* Pay at Clinic */}
+                    <div
+                      ref={clinicCardRef}
+                      className={`co-pay-card clinic ${selectedPayment === "clinic" ? "selected" : ""} ${clinicCardPulse ? "pulse-highlight" : ""}`}
+                      onClick={() => setSelectedPayment("clinic")}
+                      style={{ animationDelay: "0.5s" }}
+                    >
+                      <div className="co-pc-radio">
+                        <div className="co-pc-dot"></div>
+                      </div>
+                      <div className="co-pc-icon-wrap">
+                        <Building2 className="w-5 h-5 text-purple-600" />
+                      </div>
+                      <div className="co-pc-info">
+                        <div className="co-pc-title">
+                          ₹{doctorData?.professional?.consultationFees} Pay at Clinic
                         </div>
-                        <div className="flex-1">
-                          <span className="font-bold text-gray-800 text-lg">
-                            ₹{doctorData.consultationFees} Pay at Clinic
-                          </span>
-                          <p className="text-sm text-gray-600 mt-1">
-                            Pay directly at the clinic
-                          </p>
+                        <div className="co-pc-desc">
+                          Pay directly at the clinic
                         </div>
                       </div>
-                    </label>
+                    </div>
                   </div>
                 </div>
 
                 {/* Submit Button */}
-                <div className="pt-4">
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={isSubmitting || !isFormValid()}
-                    className="w-full py-5 px-6 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 hover:from-blue-700 hover:via-purple-700 hover:to-pink-700 disabled:from-gray-300 disabled:via-gray-400 disabled:to-gray-500 text-white font-bold text-lg rounded-2xl transition-all duration-300 transform hover:scale-[1.02] disabled:scale-100 disabled:cursor-not-allowed shadow-xl flex items-center justify-center gap-3 group"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin" />
-                        <span>Booking Appointment...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle className="w-6 h-6 group-hover:scale-110 transition-transform" />
-                        <span>Confirm Booking</span>
-                        <div className="ml-2 opacity-60">→</div>
-                      </>
-                    )}
-                  </button>
+                <div className="co-confirm-btn-wrapper" style={{ opacity: 0, animation: "slideUpIn 0.5s ease 0.6s forwards" }}>
+                  <div className="co-mobile-fee">
+                    ₹{doctorData?.professional?.consultationFees || "500"}
+                  </div>
+                  <div className="co-confirm-btn-container">
+                    {/* Form overlay shown while submitting */}
+                    {isSubmitting && <div className="co-form-overlay" />}
+
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={isSubmitting || isSuccess || !isFormValid()}
+                      className={`co-confirm-btn ${isSubmitting ? 'loading' : ''} ${isSuccess ? 'success' : ''}`}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <div className="co-cb-spinner" />
+                          <span>
+                            {selectedPayment === "online"
+                              ? "Redirecting to payment..."
+                              : "Processing..."}
+                          </span>
+                        </>
+                      ) : isSuccess ? (
+                        <>
+                          <Check className="co-cb-icon text-white" />
+                          <span>Booking Confirmed!</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle className="co-cb-icon" />
+                          <div className="co-cb-text-group">
+                            <span className="co-cb-label">Confirm Booking</span>
+                            <span className="co-cb-subtext">
+                              {selectedPayment === "online"
+                                ? `₹${doctorData?.professional?.consultationFees || "500"}`
+                                : "No payment now"}
+                            </span>
+                          </div>
+                          <ArrowRight className="co-cb-arrow" />
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
 
+                {/* Success Panel */}
+                {isSuccess && (
+                  <div className="co-success-panel" ref={successPanelRef}>
+                    {/* Success Icon */}
+                    <div className="co-sp-icon-wrap">
+                      <Check className="co-sp-icon" strokeWidth={3} />
+                    </div>
+
+                    {/* Title */}
+                    <div className="co-sp-title">
+                      {selectedPayment === "online"
+                        ? "Booking & Payment Confirmed"
+                        : "Booking Confirmed"}
+                    </div>
+
+                    <p>Booking reference {bookingId}</p>
+                    <div className="co-sp-msg">
+                      {selectedPayment === "online"
+                        ? "Your appointment is fully paid and confirmed."
+                        : `Please pay ₹${doctorData?.professional?.consultationFees || "500"} at the clinic during your visit. A reminder will be sent before your appointment.`}
+                    </div>
+
+                    {/* Appointment Mini-Card */}
+                    <div className="co-sp-mini-card">
+                      <div className="co-sp-row">
+                        <div className="co-sp-row-icon">
+                          <Calendar size={20} />
+                        </div>
+                        <div className="co-sp-row-content">
+                          <div className="co-sp-row-label">Date</div>
+                          <div className="co-sp-row-val">{formatDate(date)}</div>
+                        </div>
+                      </div>
+
+                      <div className="co-sp-row">
+                        <div className="co-sp-row-icon">
+                          <Clock size={20} />
+                        </div>
+                        <div className="co-sp-row-content">
+                          <div className="co-sp-row-label">Time</div>
+                          <div className="co-sp-row-val">{time}</div>
+                        </div>
+                      </div>
+
+                      <div className="co-sp-row">
+                        <div className="co-sp-row-icon">
+                          <User size={20} />
+                        </div>
+                        <div className="co-sp-row-content">
+                          <div className="co-sp-row-label">Doctor</div>
+                          <div className="co-sp-row-val">
+                            Dr. {doctorData?.firstName} {doctorData?.lastName}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="co-sp-row">
+                        <div className="co-sp-row-icon">
+                          <MapPin size={20} />
+                        </div>
+                        <div className="co-sp-row-content">
+                          <div className="co-sp-row-label">Clinic</div>
+                          <div className="co-sp-row-val">
+                            {doctorData?.clinicInfos?.clinicName}, {doctorData?.clinicInfos?.clinicCity}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Payment Status Badge */}
+                      <div className={`co-sp-badge ${selectedPayment === "online" ? "paid" : "clinic"}`}>
+                        {selectedPayment === "online"
+                          ? <><CheckCircle size={16} /> Paid Online — ₹{doctorData?.professional?.consultationFees || "500"}</>
+                          : <><Clock size={16} /> Pay at Clinic — ₹{doctorData?.professional?.consultationFees || "500"}</>}
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="co-sp-actions">
+                      {/* Primary */}
+                      <button
+                        className="co-sp-btn-primary"
+                        onClick={() => {
+                          const event = {
+                            title: `Doctor Appointment - Dr. ${doctorData?.firstName} ${doctorData?.lastName}`,
+                            details: `Consultation at ${doctorData?.clinicInfos?.clinicName}`,
+                          };
+                          window.open(
+                            `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&details=${encodeURIComponent(event.details)}`,
+                            "_blank"
+                          );
+                        }}
+                        style={{ animationDelay: "0.7s" }}
+                      >
+                        <Calendar size={20} /> Add to Calendar
+                      </button>
+
+                      {/* Secondary Row */}
+                      <div className="co-sp-secondary-row">
+                        <button
+                          className="co-sp-btn-secondary"
+                          onClick={() => window.open(
+                            `https://maps.google.com/?q=${encodeURIComponent(
+                              `${doctorData?.clinicInfos?.clinicName} ${doctorData?.clinicInfos?.clinicAddress} ${doctorData?.clinicInfos?.clinicCity}`
+                            )}`, "_blank"
+                          )}
+                          style={{ animationDelay: "0.8s" }}
+                        >
+                          <MapPin size={18} className="co-sp-btn-icon" /> Get Directions
+                        </button>
+
+                        <button
+                          className="co-sp-btn-secondary"
+                          onClick={() => navigate("/booking-details")}
+                          style={{ animationDelay: "0.9s" }}
+                        >
+                          <CheckCircle size={18} className="co-sp-btn-icon" /> My Appointments
+                        </button>
+                      </div>
+
+                      {/* Tertiary Link */}
+                      <button
+                        className="co-sp-btn-tertiary"
+                        onClick={() => navigate("/")}
+                        style={{ animationDelay: "1s" }}
+                      >
+                        Book another appointment →
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+
+                {/* Trust Badges */}
+                {!isSuccess && (
+                  <div className="co-trust-badges" style={{ opacity: 0, animation: "slideUpIn 0.5s ease 0.7s forwards" }}>
+                    <div className="co-tb-item">
+                      <Lock className="w-4 h-4" /> SSL Secure
+                    </div>
+                    <div className="co-tb-item">
+                      <Zap className="w-4 h-4" /> Instant Confirmation
+                    </div>
+                    <div className="co-tb-item">
+                      <Headset className="w-4 h-4" /> 24/7 Support
+                    </div>
+                  </div>
+                )}
+
                 {/* Security Notice */}
-                <div className="flex items-center gap-3 p-4 bg-blue-50/80 backdrop-blur-sm rounded-xl border border-blue-200/50">
-                  <CheckCircle className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                  <p className="text-sm text-blue-800 font-medium">
-                    Your payment and personal information are secured with
-                    end-to-end encryption
-                  </p>
-                </div>
+                {!isSuccess && (
+                  <div className="co-security-note" style={{ animationDelay: "0.8s" }}>
+                    <ShieldCheck className="w-5 h-5 co-sn-icon" />
+                    <p className="co-sn-text">
+                      Your payment and personal information are secured with end-to-end encryption
+                    </p>
+                  </div>
+                )}
               </div>
+            </div>
+            
+            <div className={`co-auto-save ${isSaving ? 'visible' : ''}`}>
+              <Check className="w-3.5 h-3.5 text-teal-600" /> Draft saved
             </div>
           </div>
         </div>
       </div>
+
+      {/* Toast Notification */}
+      {toast.show && (
+        <div className={`co-toast-container ${toast.type === 'payment_error' ? 'error' : toast.type}`}>
+          {toast.type === "error" && <XCircle size={22} className="co-toast-icon" style={{ color: '#ef4444' }} />}
+          {toast.type === "payment_error" && <XCircle size={22} className="co-toast-icon" style={{ color: '#ef4444' }} />}
+          {toast.type === "success" && <CheckCircle size={22} className="co-toast-icon" style={{ color: '#22c55e' }} />}
+          {toast.type === "info" && <Info size={22} className="co-toast-icon" style={{ color: '#3b82f6' }} />}
+          <div className="co-toast-content">
+            <div className="co-toast-title">{toast.title}</div>
+            <div className="co-toast-msg">{toast.message}</div>
+            {toast.type === "payment_error" && (
+              <div className="co-toast-actions">
+                <button
+                  className="co-toast-btn-retry"
+                  onClick={() => {
+                    setToast(prev => ({ ...prev, show: false }));
+                    setPaymentError(false);
+                    if (pendingPaymentData) setShowPaymentModal(true);
+                  }}
+                >
+                  Retry
+                </button>
+                <button
+                  className="co-toast-btn-clinic"
+                  onClick={handleSwitchToClinic}
+                >
+                  Pay at Clinic
+                </button>
+              </div>
+            )}
+          </div>
+          <button className="co-toast-close" onClick={() => setToast({ ...toast, show: false })}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* ── Custom Payment Modal ── */}
+      {showPaymentModal && (
+        <div className="pm-overlay" onClick={handleClosePaymentModal}>
+          <div className="pm-container" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div className="pm-header">
+              <span className="pm-title">Complete Payment</span>
+              <button className="pm-close-btn" onClick={handleClosePaymentModal} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Amount */}
+            <div className="pm-body">
+              <div className="pm-amount">
+                ₹{doctorData?.professional?.consultationFees || "500"}
+              </div>
+              <div className="pm-subtext">
+                Consultation fee for Dr.&nbsp;
+                {doctorData?.firstName} {doctorData?.lastName}
+              </div>
+
+              {/* Payment Method Buttons */}
+              <div className="pm-methods">
+                <button
+                  className="pm-method-btn"
+                  onClick={() => handlePayWithMethod("upi")}
+                >
+                  <Smartphone size={20} className="pm-method-icon" />
+                  <span>UPI / GPay / PhonePe</span>
+                </button>
+
+                <button
+                  className="pm-method-btn"
+                  onClick={() => handlePayWithMethod("card")}
+                >
+                  <CreditCard size={20} className="pm-method-icon" />
+                  <span>Credit / Debit Card</span>
+                </button>
+
+                <button
+                  className="pm-method-btn"
+                  onClick={() => handlePayWithMethod("wallet")}
+                >
+                  <Wallet size={20} className="pm-method-icon" />
+                  <span>Wallet (Paytm, Amazon Pay&hellip;)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="pm-footer">
+              <Lock size={14} />
+              <span>Your payment is secured with 256-bit encryption</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

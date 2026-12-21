@@ -4,12 +4,7 @@ import { useApiService } from "../../../hooks/useAuthWithAxios";
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 
-const specializations = [
-  'Ayurveda', 'Cardiologist', 'Dermatologist', 'Ear-Nose-Throat (ENT) Specialist', 'Gastroenterologist',
-  'General Physician', 'General Surgeon', 'Gynecologist/Obstetrician', 'Homoeopath', 'Neonatologist',
-  'Nephrologist/Renal Specialist', 'Neurologist', 'Ophthalmologist', 'Orthopedist', 'Pediatrician', 'Physiotherapist',
-  'Psychiatrist', 'Sexologist', 'Yoga & Naturopathy'
-];
+import useSpecializations from "../../../hooks/useSpecializations";
 
 const languageKnown = [
   'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 'Mandarin',
@@ -32,6 +27,7 @@ const ProfessionalInfoSchema = Yup.object({
 });
 
 const ProfessionalInfoStep = ({ updateData, data: initialPropsData, onSubmit }) => {
+  const {names:specializations,error:catalogError}=useSpecializations();
   const [focusedField, setFocusedField] = useState(null);
   const [data, setData] = useState({});
   const [err, setErr] = useState(null);
@@ -203,7 +199,8 @@ const ProfessionalInfoStep = ({ updateData, data: initialPropsData, onSubmit }) 
                       Primary Specialization *
                     </label>
                     <div className="relative">
-                      <Field name="specialization">
+                      {catalogError && <p role="alert">Could not load specializations. Please reload.</p>}
+                  <Field name="specialization">
                         {({ field, form }) => (
                           <select
                             {...field}

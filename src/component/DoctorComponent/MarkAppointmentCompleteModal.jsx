@@ -17,7 +17,7 @@ const MarkAppointmentCompleteModal = ({
 
       await onConfirm();
     } catch (error) {
-      console.error("Error in handleConfirm:", error);
+      console.warn("Request failed");
       alert("Failed to mark appointment as completed. Please try again.");
     }
   };

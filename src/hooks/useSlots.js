@@ -36,7 +36,7 @@ export function useSlots(doctorId, date) {
         const response = await api.get(
           `/api/slots?doctorId=${doctorId}&date=${formattedDate}`
         );
-        console.log(response)
+        
         
         if (isMounted) {
           // Map into a normalized slot shape: { slotId, time, status }
@@ -77,7 +77,7 @@ export function useSlots(doctorId, date) {
           setSlots(slotTimes);
         }
       } catch (err) {
-        console.error("Error fetching slots:", err);
+        console.warn("Request failed");
         if (isMounted) {
           // Handle thrown errors (including 403 and other backend errors)
           const errorMessage = err.message || `Failed to fetch slots`;

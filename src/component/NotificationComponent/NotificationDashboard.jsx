@@ -31,6 +31,7 @@ const NotificationDashboard = ({ userEmail }) => {
 
   const getNotificationIcon = (type) => {
     switch (type) {
+      case 'CANCELLED':
       case 'APPOINTMENT_CANCELLED':
         return (
           <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
@@ -39,6 +40,7 @@ const NotificationDashboard = ({ userEmail }) => {
             </svg>
           </div>
         );
+      case 'RESCHEDULED':
       case 'APPOINTMENT_RESCHEDULED':
         return (
           <div className="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
@@ -156,7 +158,7 @@ const NotificationDashboard = ({ userEmail }) => {
                           onClick={(e) => {
                             e.stopPropagation();
                             // Handle appointment details navigation
-                            console.log('Navigate to appointment:', notification.appointmentId);
+                            
                           }}
                         >
                           View Appointment Details

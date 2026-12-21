@@ -1,184 +1,249 @@
 import { useAuth } from "../GlobalComponent/AuthProvider";
 import { useState, useEffect, useRef, useCallback } from "react";
-import NotificationBell from "../NotificationComponent/NotificationBell";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   UserIcon,
   SettingsIcon,
   LogOutIcon,
   CalendarIcon,
   ChevronDownIcon,
-  MenuIcon,
-  XIcon,
   PersonStandingIcon,
+  BellIcon,
+  SearchIcon,
+  XCircleIcon,
+  Stethoscope,
+  Star,
 } from "lucide-react";
-import Searchbar from "../Common/Searchbar";
+import { useNotifications } from "../NotificationComponent/NotificationContext";
+import { useApiService } from "../../hooks/useAuthWithAxios";
+import defaultDoctorImage from "../../assets/img/defaultClinicImage.jpg";
+import "./Header.css";
 
-const ProfileDropdown = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const { user, isAuthenticated, logout } = useAuth();
-  const dropdownRef = useRef(null);
+/* ─── SVG icons (matching Navbar style) ──────────────────── */
+const CloseIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+  </svg>
+);
 
+/* ─── Logo SVG ────────────────────────────────────────────── */
+const LogoSVG = ({ size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="4" y1="4" x2="4" y2="14" />
+    <line x1="4" y1="9" x2="10" y2="9" />
+    <line x1="10" y1="4" x2="10" y2="14" />
+    <circle cx="17" cy="18" r="2.5" strokeWidth="1.8" />
+    <path d="M14 10c0 3 1.5 5 3 5.5" strokeWidth="1.8" />
+  </svg>
+);
+
+/* ─── NavSearchbar ────────────────────────────────────────── */
+const NavSearchbar = () => {
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [suggestions, setSuggestions]   = useState([]);
+  const [searchText, setSearchText]     = useState("");
+  const [isFocused, setIsFocused]       = useState(false);
+  const [isLoading, setIsLoading]       = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const navigate    = useNavigate();
+  const debounceRef = useRef();
+  const inputRef    = useRef();
+  const api         = useApiService();
+
+  /* ── keyboard shortcut Ctrl+K / ⌘K ── */
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false);
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
       }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    await logout();
-    setIsOpen(false);
-  }, [logout]);
+  /* ── debounced API search ── */
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (searchText.trim() === "") { 
+      setSuggestions([]); 
+      setIsLoading(false);
+      return; 
+    }
+    
+    setIsLoading(true);
+    setSelectedIndex(-1);
+    
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const response = await api.get("/api/public/search", {keyword: searchText});
+        const raw  = response?.data;
+        const data = Array.isArray(raw) ? raw
+                   : Array.isArray(raw?.data) ? raw.data
+                   : [];
+        setSuggestions(data);
+        setShowDropdown(true);
+      } catch { setSuggestions([]); setShowDropdown(true); }
+      finally { setIsLoading(false); }
+    }, 400);
+    return () => clearTimeout(debounceRef.current);
+  }, [searchText]);
 
-  if (!isAuthenticated) {
-    return (
-      <Link
-        to="/auth/login"
-        className="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 
-                 hover:to-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-semibold 
-                 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl
-                 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-      >
-        Login
-      </Link>
+  const handleSuggestionClick = (doctor) => {
+    setShowDropdown(false);
+    setSearchText("");
+    navigate(
+      `/specialist/${encodeURIComponent(doctor?.professional?.specialization)}/${doctor.doctorId}`,
+      { state: { doctor } }
     );
-  }
+  };
+  
+  const handleKeyDown = (e) => {
+    if (e.key === "Escape") {
+      clearSearch();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (suggestions.length > 0) {
+        setSelectedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : prev));
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (suggestions.length > 0) {
+        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0));
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (selectedIndex >= 0 && selectedIndex < suggestions.length) {
+        handleSuggestionClick(suggestions[selectedIndex]);
+      } else {
+        setShowDropdown(false);
+      }
+    }
+  };
+
+  const clearSearch = () => { 
+    setSearchText(""); 
+    setSuggestions([]); 
+    setShowDropdown(false); 
+    setSelectedIndex(-1);
+    inputRef.current?.focus(); 
+  };
+
+  /* detect OS for shortcut hint */
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center space-x-3 p-2 hover:bg-white/10 rounded-xl transition-all 
-        duration-200 focus:outline-none focus:ring-2 focus:ring-white/20"
-      >
-        <div
-          className="h-10 w-10 bg-gradient-to-br from-blue-400 to-purple-500 
-          rounded-xl flex items-center justify-center text-white font-semibold"
-        >
-          {user.fullname
-            ?.split(" ")
-            ?.map((n) => n[0])
-            ?.join("") || "U"}
-        </div>
-        <div
-          className={`text-white transition-transform duration-200 hidden sm:block${
-            isOpen ? "rotate-180" : ""
-          }`}
-        >
-          <ChevronDownIcon />
-        </div>
-      </button>
+    <div className={`ns-wrap${isFocused ? " ns-wrap--focused" : ""}`}>
 
-      {isOpen && (
-        <div
-          className="absolute right-0 mt-2 w-72 origin-top-right rounded-2xl bg-white 
-                       shadow-2xl ring-1 ring-black/5 z-50 backdrop-blur-xl border border-gray-100"
-        >
-          <div className="p-4">
-            {/* User Info */}
-            <div className="flex items-center space-x-3 pb-4 border-b border-gray-100">
-              <div
-                className="h-12 w-12 bg-gradient-to-br from-blue-400 to-purple-500 
-                            rounded-xl flex items-center justify-center text-white font-semibold"
-              >
-                {user.fullname
-                  ?.split(" ")
-                  ?.map((n) => n[0])
-                  ?.join("") || "U"}
+      {/* Search icon */}
+      <span className={`ns-icon${isFocused ? " ns-icon--active" : ""}`}>
+        <SearchIcon size={20} />
+      </span>
+
+      {/* Input */}
+      <input
+        ref={inputRef}
+        id="navbar-search"
+        type="text"
+        className="ns-input"
+        placeholder="Search doctors, clinics, hospitals..."
+        value={searchText}
+        onChange={(e) => setSearchText(e.target.value)}
+        onFocus={() => { setIsFocused(true); if (searchText.trim() !== "") setShowDropdown(true); }}
+        onBlur={() => { setIsFocused(false); setTimeout(() => setShowDropdown(false), 200); }}
+        onKeyDown={handleKeyDown}
+        autoComplete="off"
+      />
+
+      {/* Keyboard shortcut hint — only when empty + not focused */}
+      {!searchText && !isFocused && (
+        <span className="ns-kbd" aria-hidden="true">{isMac ? "⌘K" : "Ctrl K"}</span>
+      )}
+
+      {/* Clear button — only when there's text */}
+      {searchText && (
+        <button className="ns-clear" onClick={clearSearch} tabIndex={-1} aria-label="Clear search">
+          <XCircleIcon size={18} />
+        </button>
+      )}
+
+      {/* Suggestions dropdown */}
+      {showDropdown && searchText.trim() !== "" && (
+        <div className="ns-dropdown">
+          <div className="ns-dropdown-content">
+            {isLoading ? (
+              /* Loading State */
+              <>
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="ns-suggestion ns-skeleton">
+                    <div className="ns-skeleton-avatar"></div>
+                    <div className="ns-suggestion-info">
+                      <div className="ns-skeleton-line" style={{ width: "120px" }}></div>
+                      <div className="ns-skeleton-line" style={{ width: "80px" }}></div>
+                    </div>
+                  </div>
+                ))}
+              </>
+            ) : suggestions.length === 0 ? (
+              /* Empty State */
+              <div className="ns-empty">
+                <SearchIcon size={40} className="ns-empty-icon" />
+                <div className="ns-empty-title">No results found</div>
+                <div className="ns-empty-subtitle">Try searching with a different name or specialty</div>
               </div>
-              <div>
-                <p className="text-sm font-semibold text-gray-900">
-                  {user.fullname || "User"}
-                </p>
-                <p className="text-xs text-gray-500">{user.email || "No email"}</p>
-                <span
-                  className="inline-flex items-center px-2 py-1 rounded-full text-xs 
-                               font-medium bg-blue-100 text-blue-800 capitalize mt-1"
-                >
-                  User
-                </span>
-              </div>
-            </div>
-
-            {/* Menu Items */}
-            <div className="py-2">
-              <Link
-                onClick={() => {
-                  console.log("Navigate to profile");
-                  setIsOpen(false);
-                }}
-                to={"/profile"}
-                className="flex items-center w-full px-3 py-3 text-sm text-gray-700 
-                         hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 
-                         rounded-xl transition-all duration-200 group"
-              >
-                <div className="text-gray-400 mr-3 group-hover:text-blue-500">
-                  <UserIcon />
-                </div>
-                <span className="font-medium">Your Profile</span>
-              </Link>
-
-              <Link
-                onClick={() => {
-                  setIsOpen(false);
-                }}
-                to={"/patients"}
-                className="flex items-center w-full px-3 py-3 text-sm text-gray-700 
-                         hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 
-                         rounded-xl transition-all duration-200 group"
-              >
-                <div className="text-gray-400 mr-3 group-hover:text-blue-500">
-                  <PersonStandingIcon />
-                </div>
-                <span className="font-medium">Patients</span>
-              </Link>
-
-              <Link
-                onClick={() => {
-                  setIsOpen(false);
-                }}
-                to={"/booking-details"}
-                className="flex items-center w-full px-3 py-3 text-sm text-gray-700 
-                         hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 
-                         rounded-xl transition-all duration-200 group"
-              >
-                <div className="text-gray-400 mr-3 group-hover:text-blue-500">
-                  <CalendarIcon />
-                </div>
-                <span className="font-medium">Your Bookings</span>
-              </Link>
-
-              <button
-                onClick={() => {
-                  setIsOpen(false);
-                }}
-                className="flex items-center w-full px-3 py-3 text-sm text-gray-700 
-                         hover:bg-gradient-to-r hover:from-blue-50 hover:to-purple-50 
-                         rounded-xl transition-all duration-200 group"
-              >
-                <div className="text-gray-400 mr-3 group-hover:text-blue-500">
-                  <SettingsIcon />
-                </div>
-                <span className="font-medium">Settings</span>
-              </button>
-            </div>
-
-            <div className="border-t border-gray-100 pt-2 mt-2">
-              <button
-                onClick={handleLogout}
-                className="flex items-center w-full px-3 py-3 text-sm text-red-600 
-                         hover:bg-red-50 rounded-xl transition-all duration-200 group"
-              >
-                <div className="text-red-400 mr-3 group-hover:text-red-600">
-                  <LogOutIcon />
-                </div>
-                <span className="font-medium">Logout</span>
-              </button>
-            </div>
+            ) : (
+              /* Results List */
+              <>
+                <div className="ns-section-header">Doctors</div>
+                {suggestions.map((doctor, index) => {
+                  /* Highlight matching text */
+                  const name = `${doctor.firstName} ${doctor.lastName}`;
+                  const regex = new RegExp(`(${searchText})`, "gi");
+                  const parts = name.split(regex);
+                  
+                  return (
+                    <div
+                      key={doctor.doctorId || doctor.id}
+                      className={`ns-suggestion ${selectedIndex === index ? "ns-suggestion--active" : ""}`}
+                      onMouseDown={() => handleSuggestionClick(doctor)}
+                      onMouseEnter={() => setSelectedIndex(index)}
+                    >
+                      <img
+                        src={doctor.profileImage || defaultDoctorImage}
+                        alt={doctor.firstName}
+                        className="ns-suggestion-avatar"
+                        onError={(e) => { e.target.src = defaultDoctorImage; }}
+                      />
+                      <div className="ns-suggestion-info">
+                        <span className="ns-suggestion-name">
+                          {parts.map((part, i) => 
+                            regex.test(part) ? <span key={i} style={{ color: "#14b8a6", fontWeight: 700 }}>{part}</span> : part
+                          )}
+                        </span>
+                        <div className="ns-suggestion-meta">
+                          <span className="ns-suggestion-spec">
+                            <Stethoscope size={12} color="#14b8a6" />
+                            {doctor?.professional?.specialization || "General"}
+                          </span>
+                          {/* Static rating for demo since API doesn't have it yet */}
+                          <span className="ns-suggestion-rating">
+                            <Star size={12} color="#fbbf24" fill="#fbbf24" />
+                            <span style={{ fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>4.9</span>
+                            <span style={{ color: "rgba(255,255,255,0.3)" }}>(120)</span>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+          
+          {/* Footer */}
+          <div className="ns-dropdown-footer">
+            <span>Press Enter to search</span>
+            <span className="ns-kbd" style={{ position: "relative", right: "auto", top: "auto", transform: "none" }}>↵</span>
           </div>
         </div>
       )}
@@ -186,136 +251,232 @@ const ProfileDropdown = () => {
   );
 };
 
-// Main Header Component
-const ModernHeader = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const role = useState(localStorage.getItem("role"));
-  const location = useLocation();
-  const { auth, isAuthenticated } = useAuth();
+/* ─── NavBell ─────────────────────────────────────────────── */
+const NavBell = () => {
+  const { unreadCount, connected, reconnect } = useNotifications();
+  return (
+    <Link to="/notifications" onClick={() => { if (!connected) reconnect(); }} style={{ textDecoration: "none" }}>
+      <button id="navbar-notification-btn" className="bell-btn" aria-label="Notifications">
+        <span className="bell-icon"><BellIcon size={22} /></span>
+        {(unreadCount > 0 || !connected) && (
+          <span className="badge-pulse" style={{ position: "absolute", top: 6, right: 6, width: 8, height: 8, borderRadius: "50%", background: "#ef4444", display: "block" }} />
+        )}
+      </button>
+    </Link>
+  );
+};
 
-  const navigation = [
-    {
-      name: "Home",
-      href: role === "doctor" ? "/doctor-dashboard" : "/",
-      current:
-        location.pathname === "/" || location.pathname === "/doctor-dashboard",
-    },
-    {
-      name: "About Us",
-      href: "/about",
-      current: location.pathname === "/about",
-    },
-    {
-      name: "Contact Us",
-      href: "/contact",
-      current: location.pathname === "/contact",
-    },
-  ];
+/* ─── ProfileDropdown ─────────────────────────────────────── */
+const ProfileDropdown = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const { user, isAuthenticated, logout, logoutAll } = useAuth();
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const h = (e) => { if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setIsOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+
+  const handleLogout = useCallback(async () => { await logout(); setIsOpen(false); }, [logout]);
+
+  if (!isAuthenticated) {
+    return <Link to="/auth/login" className="login-btn" id="navbar-login-btn">Login</Link>;
+  }
+
+  const initials = user?.fullname?.split(" ")?.map((n) => n[0])?.join("")?.slice(0, 2) || "DU";
 
   return (
-    <header
-      className="bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 
-      shadow-2xl border-b border-slate-700/50 top-0 z-50 backdrop-blur-xl relative"
-    >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-20 items-center justify-between">
-          {/* Mobile menu button */}
-          <div className="flex items-center md:hidden">
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="inline-flex items-center justify-center rounded-xl p-2 text-gray-300 
-            hover:text-white hover:bg-white/10 focus:outline-none focus:ring-2 
-            focus:ring-white/20 transition-all duration-200"
-            >
-              {!isMobileMenuOpen ? <MenuIcon /> : <XIcon />}
-            </button>
+    <div style={{ position: "relative" }} ref={dropdownRef}>
+      <button id="navbar-profile-btn" className="profile-trigger"
+        onClick={() => setIsOpen((o) => !o)} aria-expanded={isOpen} aria-label="Profile menu">
+        <div className="avatar-circle">{initials}</div>
+        <ChevronDownIcon size={16} className={"chevron-icon" + (isOpen ? " open" : "")} />
+      </button>
+
+      {isOpen && (
+        <div className="profile-dropdown" id="navbar-profile-dropdown">
+          <div style={{ padding: "8px 12px 10px", borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: 4 }}>
+            <p style={{ margin: 0, fontWeight: 600, fontSize: 14, color: "#fff", fontFamily: "Inter, sans-serif" }}>{user?.fullname || "User"}</p>
+            <p style={{ margin: "2px 0 0", fontSize: 12, color: "rgba(255,255,255,0.4)", fontFamily: "Inter, sans-serif" }}>{user?.email}</p>
           </div>
+          <Link to="/profile"       className="dropdown-item" id="navbar-profile-link"       onClick={() => setIsOpen(false)}><UserIcon size={16} />My Profile</Link>
+          <Link to="/booking-details" className="dropdown-item" id="navbar-appointments-link" onClick={() => setIsOpen(false)}><CalendarIcon size={16} />My Appointments</Link>
+          <button className="dropdown-item" id="navbar-settings-btn" onClick={() => setIsOpen(false)}><SettingsIcon size={16} />Settings</button>
+          <div className="dropdown-divider" />
+          <button className="dropdown-item" onClick={async()=>{
+            try{await logoutAll();setIsOpen(false)}catch{window.alert("Could not sign out all devices. Please try again.")}
+          }}>Sign out all devices</button>
+          <button className="dropdown-item logout" id="navbar-logout-btn" onClick={handleLogout}><LogOutIcon size={16} />Logout</button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ─── Main Header ─────────────────────────────────────────── */
+const ModernHeader = () => {
+  const [menuOpen, setMenuOpen]   = useState(false);
+  const [scrolled, setScrolled]   = useState(false);
+  const location  = useLocation();
+  const { isAuthenticated, user } = useAuth();
+  const role = user?.roles?.includes("DOCTOR") ? "doctor" : "user";
+
+  /* scroll detection */
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 50);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  /* body scroll lock */
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [menuOpen]);
+
+  const navigation = [
+    { name: "Home",       href: role === "doctor" ? "/doctor/dashboard" : "/", current: location.pathname === "/" || location.pathname === "/doctor/dashboard" },
+    { name: "About Us",   href: "/about",   current: location.pathname === "/about" },
+    { name: "Contact Us", href: "/contact", current: location.pathname === "/contact" },
+  ];
+
+  const isHome   = location.pathname === "/";
+  const navSolid = !isHome || scrolled;
+
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <>
+      {/* ══════════════ NAVBAR ══════════════ */}
+      <header
+        id="heydoctor-navbar"
+        className={`hdr-nav navbar-enter${navSolid ? " hdr-nav--solid" : ""}`}
+      >
+        <div className="hdr-inner">
 
           {/* Logo */}
-          <div className="hidden sm:flex items-center justify-start">
-            <Link to={"/"} className="flex items-center group">
-              <div
-                className="h-12 w-12 bg-gradient-to-br from-blue-400 via-purple-500 to-blue-600 
-                rounded-2xl flex items-center justify-center group-hover:scale-105 
-                transition-all duration-200 shadow-lg"
-              >
-                <span className="text-white font-bold text-xl">H</span>
-              </div>
-              <div className="ml-3 hidden lg:block">
-                <span
-                  className="text-2xl font-bold bg-gradient-to-r from-white to-blue-200 
-                  bg-clip-text text-transparent"
-                >
-                  HeyDoctor
-                </span>
-              </div>
-            </Link>
-          </div>
+          <Link to="/" id="navbar-logo" className="hdr-logo logo-link" onClick={closeMenu}>
+            <div className="hdr-logo-icon logo-icon">
+              <LogoSVG size={22} />
+            </div>
+            <span className="hdr-brand navbar-brand-text">HeyDoctor</span>
+          </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex  ">
+          {/* Desktop nav links */}
+          <nav className="hdr-links">
             {navigation.map((item) => (
               <Link
                 key={item.name}
                 to={item.href}
-                className={`px-4 py-2 text-sm font-semibold transition-all duration-200 
-                border-b-2 border-transparent hover:border-blue-400 hover:text-white
-                ${
-                  item.current
-                    ? "text-white border-b-2 border-blue-400"
-                    : "text-gray-300"
-                }`}
+                id={`navbar-link-${item.name.replace(/\s+/g, "-").toLowerCase()}`}
+                className={"nav-link" + (item.current ? " active" : "")}
               >
                 {item.name}
               </Link>
             ))}
           </nav>
 
-          {/* Search Bar - Hidden on mobile */}
-          <div className="hidden md:flex flex-1 max-w-2xl">
-            <Searchbar />
+          {/* Desktop spacer */}
+          <div className="hdr-spacer" />
+
+          {/* Desktop search */}
+          <div className="hdr-search"><NavSearchbar /></div>
+
+          {/* Desktop spacer */}
+          <div className="hdr-spacer" />
+
+          {/* Desktop: Bell + Profile */}
+          <div className="hdr-right">
+            {isAuthenticated && <NavBell />}
+            <ProfileDropdown />
           </div>
 
-          {/* Right side icons */}
-          {isAuthenticated && (
-            <div className="flex items-center space-x-4">
-              <Link to={"/notifications"}>
-                <NotificationBell />
-              </Link>
+          {/* Mobile: Hamburger */}
+          <button
+            id="navbar-hamburger"
+            className="hdr-hamburger menu-btn"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+          >
+            <span className={`hdr-ham-line${menuOpen ? " hdr-ham-line--open" : ""}`} />
+            <span className={`hdr-ham-line${menuOpen ? " hdr-ham-line--open" : ""}`} />
+            <span className={`hdr-ham-line${menuOpen ? " hdr-ham-line--open" : ""}`} />
+          </button>
+
+          {/* Mobile: center logo */}
+          <Link to="/" className="logo-link mobile-only-center-logo" onClick={closeMenu}>
+            <div className="logo-icon" style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg, #14b8a6, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <LogoSVG size={18} />
             </div>
-          )}
-          <ProfileDropdown />
+            <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 18, color: "#fff", letterSpacing: "-0.02em" }}>HeyDoctor</span>
+          </Link>
+
+          {/* Mobile: profile far-right */}
+          <div className="navbar-mobile-profile"><ProfileDropdown /></div>
+        </div>
+      </header>
+
+      {/* ══════════════ MOBILE DRAWER ══════════════ */}
+      <div
+        id="navbar-mobile-overlay"
+        className={`hdr-overlay${menuOpen ? " hdr-overlay--open" : ""}`}
+        aria-modal="true"
+        role="dialog"
+      >
+        {/* Drawer header */}
+        <div className="hdr-overlay-header">
+          <Link to="/" onClick={closeMenu} style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "linear-gradient(135deg, #14b8a6, #0d9488)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <LogoSVG size={18} />
+            </div>
+            <span style={{ fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: 20, color: "#fff", letterSpacing: "-0.02em" }}>HeyDoctor</span>
+          </Link>
+          <button id="navbar-mobile-close" className="menu-btn" onClick={closeMenu} aria-label="Close menu">
+            <CloseIcon />
+          </button>
         </div>
 
-        {/* Mobile Search Bar */}
-        <div className="md:hidden pb-4">
-          <Searchbar />
-        </div>
+        {/* Mobile search */}
+        <div className="hdr-overlay-search"><NavSearchbar /></div>
 
-        {/* Mobile Menu */}
-        {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-700/50 mt-4">
-            <div className="space-y-2 px-4 pb-6 pt-4">
-              {navigation.map((item) => (
+        {/* Nav links – staggered */}
+        <nav className="hdr-overlay-nav">
+          <ul className="hdr-overlay-list">
+            {navigation.map((item, i) => (
+              <li
+                key={item.name}
+                className={`hdr-overlay-item${menuOpen ? " hdr-overlay-item--visible" : ""}`}
+                style={{ transitionDelay: menuOpen ? `${i * 70 + 120}ms` : "0ms" }}
+              >
                 <Link
-                  key={item.name}
                   to={item.href}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={`block w-full text-left rounded-xl px-4 py-3 text-base font-medium 
-                  transition-all duration-200 ${
-                    item.current
-                      ? "bg-blue-600 text-white"
-                      : "text-gray-300 hover:bg-white/10 hover:text-white"
-                  }`}
+                  className={"hdr-overlay-link" + (item.current ? " hdr-overlay-link--active" : "")}
+                  onClick={closeMenu}
                 >
                   {item.name}
                 </Link>
-              ))}
-            </div>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* Bottom: Notifications shortcut */}
+        {isAuthenticated && (
+          <div className="hdr-overlay-footer">
+            <NavBell />
+            <span style={{ fontFamily: "Inter, sans-serif", fontSize: 14, color: "rgba(255,255,255,0.5)" }}>Notifications</span>
           </div>
         )}
       </div>
-    </header>
+
+      {/* Backdrop */}
+      {menuOpen && <div className="hdr-backdrop" onClick={closeMenu} aria-hidden="true" />}
+
+      {/* Spacer: skip on homepage — hero handles its own top spacing with the transparent nav floating over it */}
+      {!isHome && <div style={{ height: 72 }} />}
+    </>
   );
 };
 

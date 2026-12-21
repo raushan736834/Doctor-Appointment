@@ -7,19 +7,25 @@ const NotificationContext = createContext();
 
 const notificationReducer = (state, action) => {
   switch (action.type) {
-    case 'SET_NOTIFICATIONS':
+    case 'SET_NOTIFICATIONS': {
+      const byId=new Map(action.payload.map(item=>[item.id,item]));
+      // A push can arrive while the initial inbox request is still in flight.
+      const notifications=[...state.notifications.filter(item=>!byId.has(item.id)),...byId.values()];
       return {
         ...state,
-        notifications: action.payload,
-        unreadCount: action.payload.filter(n => !n.read).length
+        notifications,
+        unreadCount: notifications.filter(n => !n.read).length
       };
+    }
     case 'ADD_NOTIFICATION':
+      if(state.notifications.some(item=>item.id===action.payload.id))return state;
       return {
         ...state,
         notifications: [action.payload, ...state.notifications],
         unreadCount: state.unreadCount + 1
       };
     case 'MARK_AS_READ':
+      if(!state.notifications.some(n=>n.id===action.payload&&!n.read))return state;
       return {
         ...state,
         notifications: state.notifications.map(n => 
@@ -83,10 +89,10 @@ export const NotificationProvider = ({ children, userEmail }) => {
       const notifications = await notificationAPI.getUserNotifications(userEmail);
       dispatch({ type: 'SET_NOTIFICATIONS', payload: notifications?.data });
     } catch (error) {
-      console.error('Error fetching notifications:', error);
+      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
-        console.log('Authentication failed, redirecting to login...');
+        
         // The axios interceptor will handle token refresh automatically
       }
     }
@@ -97,10 +103,10 @@ export const NotificationProvider = ({ children, userEmail }) => {
       await notificationAPI.markAsRead(notificationId);
       dispatch({ type: 'MARK_AS_READ', payload: notificationId });
     } catch (error) {
-      console.error('Error marking notification as read:', error);
+      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
-        console.log('Authentication failed, please login again');
+        
       }
     }
   };
@@ -110,10 +116,10 @@ export const NotificationProvider = ({ children, userEmail }) => {
       await notificationAPI.markAllAsRead(userEmail);
       dispatch({ type: 'MARK_ALL_READ' });
     } catch (error) {
-      console.error('Error marking all notifications as read:', error);
+      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
-        console.log('Authentication failed, please login again');
+        
       }
     }
   };
@@ -122,7 +128,6 @@ export const NotificationProvider = ({ children, userEmail }) => {
     if (authNotificationAPI.hasNotificationPermission()) {
       const browserNotification = new Notification(notification.title, {
         body: notification.message,
-        icon: '/notification-icon.png',
         tag: `notification-${notification.id}`,
         requireInteraction: false,
         silent: false
@@ -156,7 +161,7 @@ export const NotificationProvider = ({ children, userEmail }) => {
             showBrowserNotification(notification);
           }, accessToken);
         } catch (error) {
-          console.error('Cannot reconnect: WebSocket error', error);
+          console.warn("Request failed");
         }
       }, 1000);
     }

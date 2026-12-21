@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
 import "react-datepicker/dist/react-datepicker.css";
-import { useBookedSlots } from "../../hooks/useBookedSlots";
 import { useSlots } from "../../hooks/useSlots";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { Calendar, Clock, Loader2, ChevronDown } from "lucide-react";
@@ -40,7 +39,7 @@ const AppointmentForm = ({
       setOperatingHours(response.data);
     } catch (error) {
       setOperatingHoursError(error.message);
-      console.error("Error fetching doctor details:", error);
+      console.warn("Request failed");
     } finally {
       setLoadingDoctor(false);
     }
@@ -105,6 +104,7 @@ const AppointmentForm = ({
   }, [selectedDate]);
 
   const handleDateChange = (date) => {
+    if (isReschedule) onSelectionChange?.(null);
     setSelectedDate(date);
     setSelectedSlot("");
     setExpandedPeriod(null);

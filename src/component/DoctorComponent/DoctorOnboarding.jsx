@@ -10,6 +10,7 @@ import {
   FileText,
   Shield,
 } from "lucide-react";
+import { useAuth } from "../GlobalComponent/AuthProvider";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { useNavigate } from "react-router-dom";
 import PersonalInfoStep from "./OnboardingSteps/PersonalInfoStep";
@@ -62,6 +63,7 @@ const DoctorOnboarding = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const api = useApiService();
+  const { reviewSubmitted } = useAuth();
   const navigate = useNavigate();
 
   const updateDoctorData = (section, data) => {
@@ -116,7 +118,7 @@ const DoctorOnboarding = () => {
       const response = await api.get("/api/doctors/getDoctorDetails");
       if (response?.success) {
         // Normalize backend shapes to the form components' expected shapes
-        const raw = response?.data?.data || {};
+        const raw = response?.data || {};
         const normalized = { ...raw };
 
         // If backend returns education wrapped as { doctorEducation: [...] }, unwrap it.
@@ -124,6 +126,9 @@ const DoctorOnboarding = () => {
           normalized.education = normalized.education.doctorEducation;
         }
 
+        if (Array.isArray(normalized.documents)) {
+          normalized.documents = Object.fromEntries(normalized.documents.map(doc => [doc.fileName, {...doc, name:doc.fileName}]));
+        }
         // Ensure documents is always an object (not undefined or null)
         if (!normalized.documents || typeof normalized.documents !== "object") {
           normalized.documents = {};
@@ -134,7 +139,7 @@ const DoctorOnboarding = () => {
         setDoctorData({});
       }
     } catch (error) {
-      console.error("Error fetching doctor data:", error);
+      console.warn("Request failed");
       setDoctorData({});
     }
   };
@@ -264,7 +269,7 @@ const DoctorOnboarding = () => {
             : {};
         let response = null;
         if (currentStep === 6) {
-          response = await api.get(endpoint, config);
+          response = await api.post(endpoint, {}, config);
         } else {
           response = await api.put(endpoint, requestData, config);
         }
@@ -286,13 +291,13 @@ const DoctorOnboarding = () => {
           // Move to next step
           setCurrentStep(currentStep + 1);
         } else {
-          console.error("Failed to submit data:", response);
+          console.warn("Request failed");
           // You might want to show an error message to the user here
           throw new Error("Failed to submit data");
         }
       }
     } catch (error) {
-      console.error("Error submitting data:", error);
+      console.warn("Request failed");
     }
   };
 
@@ -406,8 +411,8 @@ const DoctorOnboarding = () => {
     setSubmitError(null);
 
     try {
-      // Submit the application using GET request to review endpoint
-      const response = await api.get("api/doctors/review");
+      // Submit the application using POST request to review endpoint
+      const response = await api.post("api/doctors/review", {});
 
       if (response.success) {
         // Update doctor data with the response if needed
@@ -416,7 +421,8 @@ const DoctorOnboarding = () => {
         }
 
         // Show success message
-       navigate("/doctor/afterReview",{ state : {doctor : doctorData}});
+        reviewSubmitted();
+        navigate("/doctor/afterReview",{ replace:true, state : {doctor : doctorData}});
 
         // Refresh doctor data to get updated status
         await fetchDoctorData();
@@ -424,7 +430,7 @@ const DoctorOnboarding = () => {
         setSubmitError(
           response.error || "Failed to submit application. Please try again."
         );
-        console.error("Failed to submit application:", response);
+        console.warn("Request failed");
       }
     } catch (error) {
       const errorMessage =
@@ -433,7 +439,7 @@ const DoctorOnboarding = () => {
         error.message ||
         "An error occurred while submitting your application. Please try again.";
       setSubmitError(errorMessage);
-      console.error("Error submitting application:", error);
+      console.warn("Request failed");
     } finally {
       setIsSubmitting(false);
     }

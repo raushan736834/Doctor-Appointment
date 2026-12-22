@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateVisits } from "../query/client";
 import { useState, useRef, useEffect } from "react";
 import { symptomResult } from "./SymptomResult";
 import { checkoutPath, sendTurn } from "./client";
@@ -7,12 +9,18 @@ function readable(result) {
   const data = result.data;
   if (data?.urgency === "EMERGENCY") return result.response.replaceAll("**", "");
   if (data?.booking_summary) return "Review your selection before reserving.";
-  if (data?.doctors?.length) return "Showing " + data.doctors.length + (data.doctors.length === 1 ? " matching doctor." : " matching doctors.");
+  if (data?.doctors?.length)
+    return (
+      "Showing " +
+      data.doctors.length +
+      (data.doctors.length === 1 ? " matching doctor." : " matching doctors.")
+    );
   if (data?.available_slots?.length && data.date) return "Choose an available time on " + data.date + ".";
   return result.response.replaceAll("**", "");
 }
 
 export default function useChat(auth, session) {
+  const client = useQueryClient();
   const { messages, setMessages, reply, setReply } = session;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +56,17 @@ export default function useChat(auth, session) {
       if (request.signal.aborted) return;
       setReply(result);
       const stage = result.conversation_state;
-      if (session.pending && ["PAYMENT_PENDING", "BOOKING_CONFIRMED", "BOOKING_FAILED", "SESSION_EXPIRED"].includes(stage)) {
+      if (
+        auth.accessToken &&
+        (["CANCEL_APPOINTMENT", "RESCHEDULE_APPOINTMENT"].includes(result.intent) ||
+          ["PAYMENT_PENDING", "BOOKING_CONFIRMED", "BOOKING_FAILED", "SESSION_EXPIRED"].includes(stage) ||
+          result.data?.action === "CHECKOUT")
+      )
+        invalidateVisits(client);
+      if (
+        session.pending &&
+        ["PAYMENT_PENDING", "BOOKING_CONFIRMED", "BOOKING_FAILED", "SESSION_EXPIRED"].includes(stage)
+      ) {
         session.finish(session.pending.hold.slotId);
       } else if (auth.accessToken && result.data?.urgency !== "EMERGENCY" && checkoutPath(result.data)) {
         const ttl = result.remaining_ms ?? 300000;

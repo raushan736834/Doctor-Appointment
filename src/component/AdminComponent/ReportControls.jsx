@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 
 const button = "px-4 py-2 bg-indigo-700 text-white rounded-lg text-sm disabled:opacity-40";
@@ -7,25 +7,21 @@ const money = (value) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value / 100);
 function useReport(path, page) {
   const api = useApiService();
-  const [revision, reload] = useState(0);
-  const [state, set] = useState({});
-  const key = JSON.stringify([path, page, revision]);
-  useEffect(() => {
-    let active = true;
-    api
-      .get(path, page == null ? undefined : { page })
-      .then((result) => {
-        if (!result?.success || !result.data) throw new Error();
-        if (active) set({ key, data: result.data });
-      })
-      .catch(() => {
-        if (active) set({ key, error: true });
-      });
-    return () => {
-      active = false;
-    };
-  }, [api, path, page, key]);
-  return { ...(state.key === key ? state : {}), refresh: () => reload((n) => n + 1) };
+  const client = useQueryClient();
+  const report = useQuery({
+    queryKey: ["admin", path, page ?? null],
+    queryFn: async () => {
+      const result = await api.get(path, page == null ? undefined : { page });
+      if (!result?.success || !result.data || (page != null && !Array.isArray(result.data.rows)))
+        throw new Error("Invalid report");
+      return result.data;
+    },
+  });
+  return {
+    data: report.isError ? undefined : report.data,
+    error: report.isError,
+    refresh: () => client.invalidateQueries({ queryKey: ["admin", path] }),
+  };
 }
 
 function Heading({ title, request }) {

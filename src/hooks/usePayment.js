@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFinancialWrite, invalidateVisits } from "../query/client";
 import useRazorpayScript from "./useRazorpayScript";
 import { createBookingSubmitter } from "../booking";
 export default function usePayment({
@@ -11,6 +13,11 @@ export default function usePayment({
   deadline,
   setSessionExpired,
 }) {
+  const client = useQueryClient();
+  const createOrder = useFinancialWrite("create-order");
+  const verify = useFinancialWrite("verify");
+  const book = useFinancialWrite("book");
+  const handledOrders = useRef(new Set());
   const errRef = useRef();
   const paymentSectionRef = useRef();
   const clinicCardRef = useRef();
@@ -35,7 +42,7 @@ export default function usePayment({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting || isSuccess) return;
+    if (isSubmitting || isSuccess || reconcile || showPaymentModal) return;
     if (deadline && Date.now() >= deadline) return setSessionExpired(true);
 
     if (!validateAllFields()) {
@@ -69,7 +76,7 @@ export default function usePayment({
 
       if (selectedPayment === "online") {
         const paymentInitData = { slotId };
-        const razorResponse = await api.post("/api/payment/create-order", paymentInitData);
+        const razorResponse = await createOrder(() => api.post("/api/payment/create-order", paymentInitData));
         const { orderId, amount, currency, key } = razorResponse?.data;
 
         if (!window.Razorpay) {
@@ -85,10 +92,12 @@ export default function usePayment({
       } else {
         // Pay at Clinic flow
         try {
-          setBookingId(await submitBooking(slotId, appointmentBooking));
+          setBookingId(await book(() => submitBooking(slotId, appointmentBooking)));
+          invalidateVisits(client);
           setIsSuccess(true);
           setIsSubmitting(false);
         } catch (err) {
+          invalidateVisits(client);
           const errorMessage = err.message || `Booking failed (Status: ${err.status || "Unknown"})`;
           setErrMsg(errorMessage);
           setIsSubmitting(false);
@@ -100,7 +109,11 @@ export default function usePayment({
         (err.status === 500
           ? "Internal Server Error"
           : `Booking Failed (Status: ${err.status || "Unknown"})`);
-      setErrMsg(errorMessage);
+      setErrMsg(
+        err.status === 401
+          ? "Session refreshed or expired. Check your appointments before trying again."
+          : errorMessage,
+      );
       errRef.current?.focus();
       setIsSubmitting(false);
     }
@@ -147,24 +160,30 @@ export default function usePayment({
       description: "Consultation Fee",
 
       order_id: orderId,
+      retry: { enabled: false },
       config: methodConfig[method] || undefined,
       handler: async function (response) {
+        if (handledOrders.current.has(orderId)) return;
+        handledOrders.current.add(orderId);
         const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = response;
 
         try {
           if (razorpay_order_id !== orderId) throw new Error("Unexpected order");
-          const verified = await api.post("/api/payment/verify", {
-            razorpay_payment_id,
-            razorpay_order_id,
-            razorpay_signature,
-          });
+          const verified = await verify(() =>
+            api.post("/api/payment/verify", {
+              razorpay_payment_id,
+              razorpay_order_id,
+              razorpay_signature,
+            }),
+          );
           if (!verified?.success) throw new Error("Verification failed");
-          setBookingId(await submitBooking(slotId, appointmentBooking, orderId));
+          setBookingId(await book(() => submitBooking(slotId, appointmentBooking, orderId)));
           setIsSuccess(true);
           setPendingPaymentData(null);
         } catch {
           setReconcile(true);
         } finally {
+          invalidateVisits(client);
           setIsSubmitting(false);
         }
       },
@@ -177,12 +196,13 @@ export default function usePayment({
       theme: { color: "#14b8a6" },
       modal: {
         ondismiss: function () {
+          if (handledOrders.current.has(orderId)) return;
           setIsSubmitting(false);
           setToast({
             show: true,
             type: "payment_error",
-            title: "Payment Failed",
-            message: "We couldn't process your payment. You can retry or choose another payment method.",
+            title: "Checkout closed",
+            message: "If money was debited, check your payment history before paying again.",
           });
         },
       },

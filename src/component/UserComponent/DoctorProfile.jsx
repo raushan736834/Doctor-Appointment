@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import {usePublicDoctor} from "../../query/directory";
+import { useState } from "react";
 
 import { ArrowLeft } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import DoctorProfileShimmer from "../Shimmer/DoctorProfileShimmer";
-import { useApiService } from "../../hooks/useAuthWithAxios";
+
 import { useAuth } from "../../component/GlobalComponent/AuthProvider";
 
 import "./DoctorProfile.css";
@@ -14,7 +15,7 @@ import DoctorEducation from "./DoctorEducation";
 import DoctorReviews from "./DoctorReviews";
 import DoctorBookingPanel from "./DoctorBookingPanel";
 
-const FETCH_DOCTOR_DATA = "/api/public/getDoctor";
+
 
 const DoctorProfile = ({ reviewsData = null }) => {
   const defaultReviews = [
@@ -36,16 +37,16 @@ const DoctorProfile = ({ reviewsData = null }) => {
   ];
 
   const reviews = reviewsData || defaultReviews;
-  const [doctor, setDoctor] = useState(null);
-  const [availability, setAvailability] = useState([]);
   const param = useParams();
   const id = param.doctorId;
   const navigate = useNavigate();
   const { user } = useAuth();
   const suspended = user?.userStatus === "SUSPENDED";
-  const [isLoading, setIsLoading] = useState(false);
+  const {data:doctor,isPending:isLoading,refetch}=usePublicDoctor(id);
+  const hours=doctor?.clinicInfos?.operatingHours;
+  const availability=Array.isArray(hours)?hours:hours?[hours]:[];
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
-  const api = useApiService();
+
   // Calculate average rating from reviews
   const averageRating =
     reviews.length > 0
@@ -72,26 +73,6 @@ const DoctorProfile = ({ reviewsData = null }) => {
     return parts.join(", ");
   };
 
-  useEffect(() => {
-    const request = new AbortController();
-    setIsLoading(true);
-    api
-      .get(FETCH_DOCTOR_DATA + "/" + encodeURIComponent(id), null, { signal: request.signal })
-      .then(({ data }) => {
-        if (request.signal.aborted) return;
-        setDoctor(data);
-        const hours = data?.clinicInfos?.operatingHours;
-        setAvailability(Array.isArray(hours) ? hours : hours ? [hours] : []);
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setDoctor(null);
-      })
-      .finally(() => {
-        if (!request.signal.aborted) setIsLoading(false);
-      });
-    return () => request.abort();
-  }, [api, id]);
-
   if (isLoading) {
     return <DoctorProfileShimmer />;
   }
@@ -101,7 +82,7 @@ const DoctorProfile = ({ reviewsData = null }) => {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="bg-white rounded-lg p-8 text-center shadow-lg">
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Doctor Not Found</h2>
-          <p className="text-gray-600">Unable to load doctor information. Please try again later.</p>
+          <p className="text-gray-600">Unable to load doctor information. <button onClick={()=>refetch()}>Retry</button></p>
         </div>
       </div>
     );

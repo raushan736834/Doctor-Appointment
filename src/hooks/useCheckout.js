@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePublicDoctor } from "../query/directory";
 import { useParams } from "react-router-dom";
 import useDate from "./useDate";
 import { useApiService, useAuthWithAxios } from "./useAuthWithAxios";
@@ -14,7 +15,14 @@ export default function useCheckout(reservation, manual) {
   const selection = reservation;
   const deadline = reservation.expiresAt;
   const [expired, setExpired] = useState(false);
-  const [doctor, setDoctor] = useState(null);
+  const profile = usePublicDoctor(id, { checkout: true });
+  // Require a fresh doctor/fee check before enabling the checkout form.
+  const doctor =
+    profile.isPending || (!profile.isFetchedAfterMount && profile.fetchStatus !== "idle")
+      ? null
+      : !profile.isError && profile.data?.professional?.consultationFees > 0
+        ? profile.data
+        : false;
   const patient = usePatientForm(user?.fullname);
   const payment = usePayment({
     api,
@@ -39,21 +47,6 @@ export default function useCheckout(reservation, manual) {
     return () => clearTimeout(timer);
   }, [deadline, isSuccess]);
 
-  useEffect(() => {
-    const request = new AbortController();
-    setDoctor(null);
-    api
-      .get("/api/public/getDoctor/" + encodeURIComponent(id), null, { signal: request.signal })
-      .then(({ data }) => {
-        if (request.signal.aborted) return;
-        setDoctor(data?.doctorId === id && data.professional?.consultationFees > 0 ? data : false);
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setDoctor(false);
-      });
-    return () => request.abort();
-  }, [api, id]);
-
   return {
     id,
     selection,
@@ -62,7 +55,6 @@ export default function useCheckout(reservation, manual) {
     patient,
     payment,
     user,
-    unavailable:
-      !selection.slotId || selection.doctorId !== id || expired,
+    unavailable: !selection.slotId || selection.doctorId !== id || expired,
   };
 }

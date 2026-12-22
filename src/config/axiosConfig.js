@@ -65,6 +65,12 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // Refresh credentials for the next action, but never resubmit a financial
+    // or reservation write, including requests waiting on another refresh.
+    const path = (originalRequest?.url || "").split(/[?#]/)[0];
+    const guardedWrite = !["get","head","options"].includes(originalRequest?.method?.toLowerCase()) &&
+      /(?:^|\/)(?:api\/(?:payment|slots)\/|appointment\/|admin\/(?:appointments|payments)\/)/.test(path);
+
     // Skip token refresh for auth endpoints (login, refresh-token, logout)
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/me') || originalRequest?.url?.includes('/auth/login') || 
                           originalRequest?.url?.includes('/auth/refresh-token') ||
@@ -83,6 +89,7 @@ axiosInstance.interceptors.response.use(
           failedQueue.push({ resolve, reject });
         })
           .then(token => {
+            if (guardedWrite) return Promise.reject(error);
             originalRequest._retry = true;
             originalRequest.headers.Authorization = `Bearer ${token}`;
             originalRequest._tokenSet = true; // Prevent interceptor from overwriting
@@ -116,6 +123,7 @@ axiosInstance.interceptors.response.use(
           failedQueue = [];
           isRefreshing = false;
           
+          if (guardedWrite) return Promise.reject(error);
           // Update the original request with new token
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
           

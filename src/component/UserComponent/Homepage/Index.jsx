@@ -8,18 +8,14 @@ import UserfeedBack from "./UserfeedBack";
 import HowItWorks from "./HowItWorks";
 import HomepageShimmer from "../../Shimmer/HomepageShimmer";
 
-import { useApiService } from "../../../hooks/useAuthWithAxios";
-
-const SPECIALIST_URL = "api/public/getSpecialist";
-const CITIES_URL = "api/public/cities";
-
+import {useCatalog,useCities} from "../../../query/directory";
 const Index = () => {
   const location = useLocation();
-  const [cities, setCities] = useState([]);
-  const [specialists, setSpecialists] = useState([]);
-  const [err, setErr] = useState();
-  const api = useApiService();
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const catalog = useCatalog();
+  const cityList = useCities();
+  const {data:specialists=[]}=catalog;
+  const {data:cities=[]}=cityList;
+  const isInitialLoading=catalog.isPending || cityList.isPending;
   const [isSearching, setIsSearching] = useState(false);
 
   useEffect(() => {
@@ -38,57 +34,20 @@ const Index = () => {
     }
   }, [location.hash]);
 
-  useEffect(() => {
-    const loadInitialData = async () => {
-      try {
-        await Promise.all([fetchCities(), fetchSpecialist()]);
-      } finally {
-        setIsInitialLoading(false);
-      }
-    };
-    loadInitialData();
-  }, []);
-
-  const fetchSpecialist = async () => {
-    try {
-      const response = await api.get(SPECIALIST_URL);
-      setSpecialists(response.data);
-    } catch (error) {
-      setErr("Failed to load specialists. Please try again later.");
-    }
-  };
-
-  const fetchCities = async () => {
-    try {
-      const response = await api.get(CITIES_URL);
-      if (response?.success) {
-        const fetched = response.data;
-        setCities(Array.isArray(fetched) ? fetched : fetched?.cities ?? []);
-      } else {
-        setErr("Failed to load cities. Please try again later.");
-      }
-    } catch (error) {
-      
-      setErr("Failed to load cities. Please try again later.");
-    }
-  };
-
   if (isInitialLoading) {
     return <HomepageShimmer />;
   }
 
   return (
     <div>
+      {(catalog.isError||cityList.isError)&&<p role="alert">Directory unavailable. <button onClick={()=>{if(catalog.isError)catalog.refetch();if(cityList.isError)cityList.refetch()}}>Retry</button></p>}
       <Banner 
         cities={cities} 
         specialists={specialists} 
         isLoading={isSearching}
         setIsLoading={setIsSearching}
       />
-      <SpecialistDoctorsFinder
-        isLoading={isSearching}
-        setIsLoading={setIsSearching}
-      />
+       <SpecialistDoctorsFinder />
       {/* <ExampleUsage /> */}
       <HowItWorks />
       <UserfeedBack />

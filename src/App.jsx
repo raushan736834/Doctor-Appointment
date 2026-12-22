@@ -1,3 +1,4 @@
+import { AccountQueries } from "./query/client";
 import { AssistantSession } from "./assistant/AssistantSession";
 
 import "./script.css";
@@ -109,7 +110,7 @@ const AppContent = () => {
   useAuthWithAxios();
   return (
     <Router future={{ v7_relativeSplatPath: true }}>
-      <NotificationProvider key={email || "guest"} userEmail={email}>
+      <AccountQueries user={user}><NotificationProvider userEmail={email}>
         <AssistantSession>
           <ScrollToTop />
           <Suspense
@@ -202,7 +203,7 @@ const AppContent = () => {
             </Routes>
           </Suspense>
         </AssistantSession>
-      </NotificationProvider>
+      </NotificationProvider></AccountQueries>
     </Router>
   );
 };

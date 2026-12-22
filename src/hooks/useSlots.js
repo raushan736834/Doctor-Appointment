@@ -1,99 +1,45 @@
-import { useState, useEffect, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useApiService } from "./useAuthWithAxios";
 
-/**
- * Hook to fetch available appointment slots from the backend
- * @param {string} doctorId - The doctor's ID
- * @param {Date} date - The date to fetch slots for
- * @returns {Object} - { slots, isLoading, error }
- */
-export function useSlots(doctorId, date) {
-  const [slots, setSlots] = useState([]);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+function normalize(slot) {
+  const t = slot.slotTime;
+  const pad = (n) => String(n).padStart(2, "0");
+  const time =
+    typeof t === "string"
+      ? t.split(":").slice(0, 2).join(":")
+      : t && typeof t === "object"
+        ? pad(t.hour ?? t.hours ?? 0) + ":" + pad(t.minute ?? t.minutes ?? 0)
+        : t;
+  return { slotId: slot.slotId, time, status: slot.status };
+}
+
+export function useSlotList(id, date, booked) {
   const api = useApiService();
-  
-  // Memoize the formatted date string for stable dependency comparison
-  const dateString = useMemo(() => {
-    return date ? format(date, "yyyy-MM-dd") : null;
-  }, [date]);
+  const day = date ? format(date, "yyyy-MM-dd") : null;
+  const path = booked ? "/api/public/booked-slots" : "/api/slots";
+  return useQuery({
+    queryKey: ["slots", id, day, booked],
+    enabled: Boolean(id && day),
+    staleTime: 0,
+    gcTime: 60000,
+    queryFn: async ({ signal }) => {
+      const result = await api.get(path + "?doctorId=" + encodeURIComponent(id) + "&date=" + day, null, {
+        signal,
+      });
+      const rows = Array.isArray(result) ? result : result?.data;
+      if (result?.success === false || !Array.isArray(rows))
+        throw new Error("Could not load appointment slots");
+      return booked ? rows.map((value) => value.trim()) : rows.map(normalize);
+    },
+  });
+}
 
-  useEffect(() => {
-    if (!doctorId || !date) {
-      setSlots([]);
-      return;
-    }
-
-    let isMounted = true;
-
-    const fetchSlots = async () => {
-      setIsLoading(true);
-      setError("");
-
-      try {
-        const formattedDate = format(date, "yyyy-MM-dd");
-        const response = await api.get(
-          `/api/slots?doctorId=${doctorId}&date=${formattedDate}`
-        );
-        
-        
-        if (isMounted) {
-          // Map into a normalized slot shape: { slotId, time, status }
-          // Note: api.get() returns response.data directly, so response is already the data array
-          const slotTimes = (response?.data || []).map((slot) => {
-            const time = slot?.slotTime;
-
-            // If it's a time object or LocalTime, format it
-            if (time && typeof time === "object") {
-              const hours = String(time.hour || time.hours || 0).padStart(2, "0");
-              const minutes = String(
-                time.minute || time.minutes || 0
-              ).padStart(2, "0");
-              return {
-                slotId: slot?.slotId,
-                time: `${hours}:${minutes}`,
-                status: slot?.status,
-              };
-            }
-
-            // If it's already a string, normalize to HH:MM
-            if (typeof time === "string") {
-              return {
-                slotId: slot?.slotId,
-                time: time.split(":").slice(0, 2).join(":"),
-                status: slot?.status,
-              };
-            }
-
-            // Fallback
-            return {
-              slotId: slot?.slotId,
-              time: time,
-              status: slot?.status,
-            };
-          });
-
-          setSlots(slotTimes);
-        }
-      } catch (err) {
-        if (isMounted) {
-          // Handle thrown errors (including 403 and other backend errors)
-          const errorMessage = err.message || `Failed to fetch slots`;
-          setError(errorMessage);
-          setSlots([]);
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    };
-
-    fetchSlots();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [doctorId, dateString, api]);
-
-  return { slots, isLoading, error };
+export function useSlots(id, date) {
+  const query = useSlotList(id, date, false);
+  return {
+    slots: query.isError ? [] : (query.data ?? []),
+    isLoading: query.isLoading,
+    error: query.error?.message ?? "",
+  };
 }

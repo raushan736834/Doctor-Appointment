@@ -1,5 +1,7 @@
 import PaymentHistory from "./PaymentHistory";
-import React, { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateVisits } from "../../query/client";
+import { useState, useEffect } from "react";
 import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
 import RescheduleModal from "../DoctorComponent/RescheduleModal";
 import { cancelAppointment } from "../../constants/Method";
@@ -33,30 +35,25 @@ const BookedAppointments = () => {
   });
 
   const [page, setPage] = useState(1);
-  const [revision, reload] = React.useReducer((n) => n + 1, 0);
-  const [result, setResult] = useState(null);
-  const key = JSON.stringify([email, activeTab, page, revision]);
-  const current = result?.key === key ? result : null;
-  const rows = current?.content || [];
-  const fetchAllAppointments = () => reload();
-
-  useEffect(() => {
-    let active = true;
-    api
-      .get("/appointment/user/appointments", { filter: activeTab, page: page - 1, size: 6 })
-      .then(({ data }) => {
-        if (!active) return;
-        if (!Array.isArray(data?.content)) throw new Error("Invalid page");
-        if (page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
-        else setResult({ ...data, key });
-      })
-      .catch(() => {
-        if (active) setResult({ key, error: true });
+  const client = useQueryClient();
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["bookings", activeTab, page - 1, 6],
+    queryFn: async () => {
+      const result = await api.get("/appointment/user/appointments", {
+        filter: activeTab,
+        page: page - 1,
+        size: 6,
       });
-    return () => {
-      active = false;
-    };
-  }, [key, api, activeTab, page]);
+      if (result?.success === false || !Array.isArray(result?.data?.content)) throw new Error("Invalid page");
+      return result.data;
+    },
+  });
+  const current = isError ? { error: true } : data;
+  const rows = current?.content || [];
+  const fetchAllAppointments = () => invalidateVisits(client);
+  useEffect(() => {
+    if (data && page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
+  }, [page, data]);
 
   const getStatusStyle = (status) => {
     switch (status) {
@@ -255,7 +252,7 @@ const BookedAppointments = () => {
         {!current && <p role="status">Loading appointments…</p>}
         {current?.error && (
           <p role="alert">
-            Could not load appointments. <button onClick={reload}>Retry</button>
+            Could not load appointments. <button onClick={() => refetch()}>Retry</button>
           </p>
         )}
         <button

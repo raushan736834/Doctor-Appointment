@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateVisits } from "../../query/client";
+import React, { useState } from "react";
 import { useToast } from "@chakra-ui/react";
 import ActionMenu from "./ActionMenu";
 import RescheduleModal from "./RescheduleModal";
 import CancelReasonModal from "./CancelReasonModal";
 import { cancelAppointmentByDoctor, markAppointmentAsCompleted } from "../../constants/Method";
+import { useSchedule } from "../../query/schedule";
 import { CalendarX, ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
 import FilterDateComponent from "./FilterDateComponent";
 import OverlayLoader from "../Common/Loader";
@@ -30,18 +33,10 @@ export default function Appointments() {
   const [isCancelling, setIsCancelling] = useState(false);
   const { user } = useAuthWithAxios();
   const doctorId = user.doctorId || "";
-  const [todayAppointments, setTodayAppointments] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+
+  const [updating, setIsLoading] = useState(false);
   const toast = useToast();
   const [pageSize] = useState(ITEMS_PER_PAGE);
-  const [paginationInfo, setPaginationInfo] = useState({
-    totalElements: 0,
-    totalPages: 0,
-    number: 0,
-    size: ITEMS_PER_PAGE,
-    first: true,
-    last: true,
-  });
   const [currentPage, setCurrentPage] = useState(0);
   const api = useApiService();
 
@@ -60,96 +55,41 @@ export default function Appointments() {
     }
   };
 
-  const fetchTodayAppointment = async (
-    currentPage = 0,
-    size = ITEMS_PER_PAGE,
-    activeTab
-  ) => {
-    const statuses = getStatusesForTab(activeTab);
-    const params = new URLSearchParams();
-    params.append("startDate", dateRange.from);
-    params.append("endDate", dateRange.to);
-    params.append("page", currentPage);
-    params.append("size", size);
-    statuses.forEach((status) => params.append("statuses", status));
-    setIsLoading(true);
-    try {
-      const response = await api.get(
-        `/appointment/doctor/appointments/${doctorId}?${params.toString()}`
-      );
-
-      const {  totalElements, totalPages, number, first, last } =
-        response.data.page ?? response.data;      
-
-      setTodayAppointments(response?.data?.content ?? Object.values(response?.data?._embedded ?? {})[0] ?? []);
-      setPaginationInfo({
-        totalElements: totalElements || 0,
-        totalPages: totalPages || 0,
-        number: number || 0,
-        size: size,
-        first: first ?? (number === 0),
-        last: last ?? (number + 1 >= totalPages),
-      });
-    } catch (error) {
-      setTodayAppointments([]);
-      setPaginationInfo({
-        totalElements: 0,
-        totalPages: 0,
-        number: 0,
-        size: ITEMS_PER_PAGE,
-        first: true,
-        last: true,
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (doctorId) {
-      fetchTodayAppointment(0, pageSize, activeTab);
-    }
-  }, [doctorId, dateRange, activeTab, pageSize]);
-
-  const handlePageChange = (newPage) => {
-    setCurrentPage(newPage);
-    fetchTodayAppointment(newPage, pageSize, activeTab);
-  };
-
+  const client = useQueryClient();
+  const {
+    todayAppointments,
+    paginationInfo,
+    isLoading: loading,
+    failed,
+    retry,
+  } = useSchedule(
+    doctorId,
+    dateRange.from,
+    dateRange.to,
+    getStatusesForTab(activeTab),
+    currentPage,
+    pageSize,
+  );
+  const isLoading = updating || loading;
+  const handlePageChange = setCurrentPage;
   const handleReschedule = (appointment) => {
-    
     setSelectedAppointment(appointment);
     setShowRescheduleModal(true);
     setOpenMenuIndex(null);
   };
 
   const handleRescheduleSuccess = async (updatedAppointment) => {
-    
     setShowRescheduleModal(false);
     setSelectedAppointment(null);
-    
-    // Update the appointments list to reflect the rescheduling
-    if (updatedAppointment) {
-      setTodayAppointments((prevList) =>
-        prevList.map((appt) =>
-          appt.appointmentId === updatedAppointment.appointmentId
-            ? updatedAppointment
-            : appt
-        )
-      );
-    }
-    
-    // Refresh appointments list to ensure data consistency
-    await fetchTodayAppointment(currentPage, pageSize, activeTab);
-  };
 
+    await invalidateVisits(client);
+  };
   const handleCloseRescheduleModal = () => {
     setShowRescheduleModal(false);
     setSelectedAppointment(null);
   };
 
   const handleCancelAppointment = (appointment) => {
-    
     setSelectedAppointment(appointment);
     setShowCancelModal(true);
     setOpenMenuIndex(null);
@@ -169,16 +109,9 @@ export default function Appointments() {
         api,
         (appointment, reason) => {
           // Success callback
-          
 
           // Update the appointments list to reflect the cancellation
-          setTodayAppointments((prevList) =>
-            prevList.map((appt) =>
-              appt.appointmentId === appointment.appointmentId
-                ? { ...appt, status: "CANCELLED", reason: reason }
-                : appt
-            )
-          );
+          invalidateVisits(client);
 
           setShowCancelModal(false);
           setSelectedAppointment(null);
@@ -187,7 +120,7 @@ export default function Appointments() {
           // Error callback
           setShowCancelModal(false);
           setSelectedAppointment(null);
-        }
+        },
       );
     } finally {
       setIsCancelling(false);
@@ -200,7 +133,6 @@ export default function Appointments() {
   };
 
   const handleView = (appointment) => {
-    
     setOpenMenuIndex(null);
   };
 
@@ -217,25 +149,11 @@ export default function Appointments() {
 
   const handleConfirmMarkCompleted = async () => {
     if (!selectedAppointment) return;
-    await markAppointmentAsCompleted(
-      selectedAppointment,
-      toast,
-      setIsLoading,
-      api,
-      (appointment) => {
-        
-
-        setTodayAppointments((prevList) =>
-          prevList.map((appt) =>
-            appt.appointmentId === appointment.appointmentId
-              ? { ...appt, status: "COMPLETED" }
-              : appt
-          )
-        );
-        setShowMarkCompletedModal(false);
-        setSelectedAppointment(null);
-      }
-    );
+    await markAppointmentAsCompleted(selectedAppointment, toast, setIsLoading, api, (appointment) => {
+      invalidateVisits(client);
+      setShowMarkCompletedModal(false);
+      setSelectedAppointment(null);
+    });
   };
 
   return (
@@ -280,6 +198,7 @@ export default function Appointments() {
                   onClose={() => setShowFilterModal(false)}
                   onApply={(range) => {
                     setDateRange(range);
+                    setCurrentPage(0);
                   }}
                 />
               </div>
@@ -305,17 +224,19 @@ export default function Appointments() {
         {isLoading && <OverlayLoader />}
 
         {/* If no appointment fo the range */}
-        {!isLoading && paginationInfo.totalElements === 0 && (
+        {failed && (
+          <p role="alert">
+            Unable to refresh appointments. <button onClick={retry}>Retry</button>
+          </p>
+        )}
+        {!failed && !isLoading && paginationInfo.totalElements === 0 && (
           <div className="p-12 text-center">
             <div className="bg-gray-50 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
               <CalendarX className="h-10 w-10 text-gray-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">
-              No Appointments Today
-            </h3>
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">No Appointments Today</h3>
             <p className="text-gray-500 mb-4">
-              You don't have any appointments scheduled for today. Enjoy your
-              day!
+              You don't have any appointments scheduled for today. Enjoy your day!
             </p>
           </div>
         )}
@@ -326,9 +247,7 @@ export default function Appointments() {
             .filter((appt) => {
               switch (activeTab) {
                 case "Appointment":
-                  return (
-                    appt?.status === "BOOKED" || appt?.status === "RESCHEDULED"
-                  );
+                  return appt?.status === "BOOKED" || appt?.status === "RESCHEDULED";
                 case "Completed":
                   return appt?.status === "COMPLETED";
                 case "Rescheduled":
@@ -367,10 +286,10 @@ export default function Appointments() {
                       appt?.status === "BOOKED"
                         ? "bg-emerald-100 text-emerald-800"
                         : appt?.status === "COMPLETED"
-                        ? "bg-indigo-100 text-indigo-800"
-                        : appt?.status === "RESCHEDULED"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : "bg-rose-100 text-rose-800"
+                          ? "bg-indigo-100 text-indigo-800"
+                          : appt?.status === "RESCHEDULED"
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-rose-100 text-rose-800"
                     }`}
                   >
                     {appt?.status}
@@ -383,9 +302,7 @@ export default function Appointments() {
                 <div className="flex md:block justify-center cursor-pointer text-lg hover:text-indigo-600 transition">
                   <ActionMenu
                     isOpen={openMenuIndex === idx}
-                    toggle={() =>
-                      setOpenMenuIndex(openMenuIndex === idx ? null : idx)
-                    }
+                    toggle={() => setOpenMenuIndex(openMenuIndex === idx ? null : idx)}
                     appointment={appt}
                     onView={handleView}
                     onReschedule={handleReschedule}
@@ -402,20 +319,11 @@ export default function Appointments() {
         <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
           <div className="flex items-center justify-between">
             <div className="text-sm text-gray-700">
-              Showing{" "}
-              <span className="font-medium">{currentPage * pageSize + 1}</span>{" "}
-              to{" "}
+              Showing <span className="font-medium">{currentPage * pageSize + 1}</span> to{" "}
               <span className="font-medium">
-                {Math.min(
-                  (currentPage + 1) * pageSize,
-                  paginationInfo.totalElements
-                )}
+                {Math.min((currentPage + 1) * pageSize, paginationInfo.totalElements)}
               </span>{" "}
-              of{" "}
-              <span className="font-medium">
-                {paginationInfo.totalElements}
-              </span>{" "}
-              appointments
+              of <span className="font-medium">{paginationInfo.totalElements}</span> appointments
             </div>
 
             <div className="flex items-center gap-2">
@@ -432,25 +340,22 @@ export default function Appointments() {
                 Previous
               </button>
               <div className="flex items-center gap-1">
-                {Array.from(
-                  { length: Math.min(5, paginationInfo.totalPages) },
-                  (_, i) => {
-                    const pageNum = i;
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => handlePageChange(pageNum)}
-                        className={`w-10 h-10 rounded-lg font-medium transition-all ${
-                          currentPage === pageNum
-                            ? "bg-indigo-600 text-white"
-                            : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
-                        }`}
-                      >
-                        {pageNum + 1}
-                      </button>
-                    );
-                  }
-                )}
+                {Array.from({ length: Math.min(5, paginationInfo.totalPages) }, (_, i) => {
+                  const pageNum = i;
+                  return (
+                    <button
+                      key={pageNum}
+                      onClick={() => handlePageChange(pageNum)}
+                      className={`w-10 h-10 rounded-lg font-medium transition-all ${
+                        currentPage === pageNum
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {pageNum + 1}
+                    </button>
+                  );
+                })}
               </div>
               <button
                 disabled={paginationInfo.last}

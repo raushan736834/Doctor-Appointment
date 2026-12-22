@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApiService } from "../../hooks/useAuthWithAxios";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFinancialWrite, invalidateVisits } from "../../query/client";
 import { button, panel, money, useReport, Heading } from "./ReportControls";
 
 const actions = { ACTIVE: "Reactivate", SUSPENDED: "Suspend", BLOCKED: "Block" };
@@ -58,6 +60,13 @@ export default function AdminReport({ name, preview = false }) {
   const [message, notify] = useState("");
   const api = useApiService();
   const [title, ...columns] = reports[name];
+  const client = useQueryClient();
+  const reconcile = useFinancialWrite("reconcile");
+  const refundPayment = useFinancialWrite("full-refund");
+  function refreshFinances() {
+    client.invalidateQueries({ queryKey: ["admin"] });
+    invalidateVisits(client);
+  }
   const request = useReport("/admin/reports/" + name, page);
   const data = request.data;
   const rows =
@@ -76,13 +85,15 @@ export default function AdminReport({ name, preview = false }) {
     if (busy) return;
     setBusy(true);
     try {
-      const result = await api.post("/admin/payments/" + encodeURIComponent(receipt) + "/reconcile", {});
+      const result = await reconcile(() =>
+        api.post("/admin/payments/" + encodeURIComponent(receipt) + "/reconcile", {}),
+      );
       if (!result?.success) throw Error();
       notify("Check finished. Review the current payment status.");
     } catch {
       notify("Could not confirm the check. Refresh the payment status.");
     } finally {
-      request.refresh();
+      refreshFinances();
       setBusy(false);
     }
   }
@@ -92,11 +103,13 @@ export default function AdminReport({ name, preview = false }) {
     setBusy(true);
     notify("");
     try {
-      const result = await api.post("/admin/appointments/" + refund[5] + "/full-refund", {
-        receiptId: refund[7],
-        expectedPaise: refund[2],
-        reason: reason.trim(),
-      });
+      const result = await refundPayment(() =>
+        api.post("/admin/appointments/" + refund[5] + "/full-refund", {
+          receiptId: refund[7],
+          expectedPaise: refund[2],
+          reason: reason.trim(),
+        }),
+      );
       if (!result.success) throw new Error();
       notify("Full refund queued. Refresh to check the provider status.");
     } catch (error) {
@@ -108,7 +121,7 @@ export default function AdminReport({ name, preview = false }) {
     } finally {
       selectRefund(null);
       setReason("");
-      request.refresh();
+      refreshFinances();
       setBusy(false);
     }
   }

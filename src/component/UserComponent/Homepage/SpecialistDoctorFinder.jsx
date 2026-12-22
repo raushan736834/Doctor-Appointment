@@ -19,8 +19,8 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import defaultImage from "../../../assets/img/defaultClinicImage.jpg";
-import { useApiService } from "../../../hooks/useAuthWithAxios";
+import defaultImage from "../../../assets/img/defaultClinicImage.svg";
+import {useCatalog,useSpecialistDoctors} from "../../../query/directory";
 
 /* ─────────────────────────────────────────────
    Specialty → icon mapping
@@ -174,19 +174,16 @@ const SpecialtyCard = ({ specialty, index, isSelected, onClick }) => {
 /* ─────────────────────────────────────────────
    Main Component
 ───────────────────────────────────────────── */
-const SPECIALIST_URL = "api/public/getSpecialist";
-
-const SpecialistDoctorsFinder = ({ isLoading, setIsLoading }) => {
+const SpecialistDoctorsFinder = () => {
   const [selectedSpecialty, setSelectedSpecialty] = useState(0);
-  const [specialties, setSpecialties] = useState([]);
-  const [doctors, setDoctors] = useState([]);
-  const [err, setErr] = useState(null);
+  const {data:specialties=[]}=useCatalog();
+  const {data:doctors=[],isLoading,isError,refetch}=useSpecialistDoctors(specialties[selectedSpecialty]?.specialist);
   const [headerVisible, setHeaderVisible] = useState(false);
   const [cardsVisible, setCardsVisible] = useState(false);
   const carouselRef = useRef(null);
   const sectionRef = useRef(null);
   const cardsRef = useRef(null);
-  const api = useApiService();
+
 
   /* Intersection Observer: header */
   useEffect(() => {
@@ -207,41 +204,6 @@ const SpecialistDoctorsFinder = ({ isLoading, setIsLoading }) => {
     if (cardsRef.current) obs.observe(cardsRef.current);
     return () => obs.disconnect();
   }, []);
-
-  /* Fetch specialists on mount */
-  useEffect(() => { fetchSpecialist(); }, []);
-
-  /* Fetch doctors when specialty changes */
-  useEffect(() => {
-    if (specialties.length > 0 && specialties[selectedSpecialty]) {
-      fetchDoctor(specialties[selectedSpecialty].specialist);
-    }
-  }, [selectedSpecialty, specialties]);
-
-  const fetchDoctor = async (specialist) => {
-    if (!specialist) return;
-    setIsLoading(true);
-    setErr(null);
-    try {
-      const url = `/api/public/search?keyword=${encodeURIComponent(specialist)}`;
-      const response = await api.get(url);
-      setDoctors(response?.data || []);
-    } catch (error) {
-      setErr("Failed to load doctors. Please try again later.");
-      setDoctors([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const fetchSpecialist = async () => {
-    try {
-      const response = await api.get(SPECIALIST_URL);
-      setSpecialties(response?.data || []);
-    } catch (error) {
-      setErr("Failed to load specialists. Please try again later.");
-    }
-  };
 
   const CARD_W = 196;
 
@@ -333,8 +295,8 @@ const SpecialistDoctorsFinder = ({ isLoading, setIsLoading }) => {
                 </div>
               ))}
             </div>
-          ) : err ? (
-            <div className="sdf-empty"><p>{err}</p></div>
+          ) : isError ? (
+            <div className="sdf-empty"><p>Could not load doctors. <button onClick={()=>refetch()}>Retry</button></p></div>
           ) : doctors.length === 0 ? (
             <div className="sdf-empty">
               <Stethoscope size={40} className="sdf-empty-icon" />

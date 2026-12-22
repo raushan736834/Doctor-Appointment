@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import DoctorCard from "./DoctorCard";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { X, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useApiService } from "../../hooks/useAuthWithAxios";
+import {useSpecialistDoctors} from "../../query/directory";
 import "./DoctorDetails.css";
 
 const DoctorDetails = () => {
@@ -10,13 +10,13 @@ const DoctorDetails = () => {
   
   const location = useLocation();
   const id = param.id || new URLSearchParams(location.search).get("keyword") || "";
-  const api = useApiService();
+
   const doctorFromState = location.state && location.state.doctors;
   const flag = location.state && location.state.flag;
   
-  const [doctors, setDoctors] = useState(doctorFromState || []);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const fromNavigation=Array.isArray(doctorFromState);
+  const {data, isLoading:loading,error}=useSpecialistDoctors(fromNavigation?null:id);
+  const doctors=fromNavigation?doctorFromState:data??[];
   const navigate = useNavigate();
 
   // Filter and Sort States
@@ -29,21 +29,10 @@ const DoctorDetails = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 9;
 
-  useEffect(() => {
-    let active = true;
+  useEffect(()=>{
     setCurrentPage(1);
-    setError(null);
-    setLoading(false);
-    if (Array.isArray(doctorFromState)) setDoctors(doctorFromState);
-    else if (id) {
-      setLoading(true);
-      api.get("/api/public/search", {keyword:id})
-        .then(result => { if (active) setDoctors(result.data || []); })
-        .catch(err => { if (active) setError(err); })
-        .finally(() => { if (active) setLoading(false); });
-    } else navigate("/", {replace:true});
-    return () => {active=false};
-  }, [api, id, doctorFromState, navigate]);
+    if(!id&&!fromNavigation)navigate("/",{replace:true});
+  },[id,doctorFromState,fromNavigation,navigate]);
 
   const handleFilterChange = (key, subKey, value) => {
     setFilters(prev => ({ ...prev, [key]: value }));

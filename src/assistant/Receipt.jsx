@@ -3,7 +3,9 @@ import { useAuth } from "../component/GlobalComponent/AuthProvider";
 import { cancelAppointment } from "../constants/Method";
 import RescheduleModal from "../component/DoctorComponent/RescheduleModal";
 import { ROLES } from "../constants/slots";
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateVisits } from "../query/client";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApiService } from "../hooks/useAuthWithAxios";
 
@@ -13,29 +15,26 @@ export default function Receipt({ id }) {
   const { user } = useAuth();
   const [action, setAction] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [revision, refresh] = useState(0);
+  const client = useQueryClient();
+  const receipt = useQuery({
+    queryKey: ["receipt", id],
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const result = await api.get(
+        "/appointment/user/appointments/" + encodeURIComponent(id) + "/receipt",
+        null,
+        { signal },
+      );
+      if (!result?.success || result.data?.appointmentId !== id || !result.data.status)
+        throw new Error("Invalid receipt");
+      return result.data;
+    },
+  });
+  const record = receipt.isFetching ? null : receipt.isError ? false : receipt.data;
   function reload() {
     setAction(null);
-    setRecord(null);
-    refresh((value) => value + 1);
+    invalidateVisits(client);
   }
-  const [record, setRecord] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .get("/appointment/user/appointments/" + encodeURIComponent(id) + "/receipt", null, {
-        signal: controller.signal,
-      })
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        const data = result?.data;
-        setRecord(result?.success && data?.appointmentId === id && data.status ? data : false);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRecord(false);
-      });
-    return () => controller.abort();
-  }, [api, id, revision]);
   if (record === null) return <p role="status">Checking your booking…</p>;
   return (
     <article className="my-3 rounded-xl bg-teal-50 p-4">

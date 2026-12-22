@@ -46,10 +46,17 @@ function Thread({ owner, loading, children }) {
   }, [pending, owner, loading]);
 
   const remember = useCallback(
-    (hold, until = Date.now() + 300000) => {
+    (hold, until = Date.now() + 300000, conversationId) => {
       if (!owner || !checkoutPath(hold)) return;
       const { slotId, doctorId } = hold;
-      setPending({ owner, hold: { action: "CHECKOUT", slotId, doctorId, booking_confirmed: false }, until });
+      setPending((prior) => {
+        const same = prior?.hold.slotId === slotId && prior?.hold.doctorId === doctorId;
+        return {
+          owner, hold: { action: "CHECKOUT", slotId, doctorId, booking_confirmed: false },
+          conversationId: conversationId ?? (same ? prior.conversationId : undefined),
+          until: same ? Math.min(prior.until, until) : until,
+        };
+      });
       setReceipt(null);
     },
     [owner],
@@ -59,7 +66,7 @@ function Thread({ owner, loading, children }) {
     if (id) setReceipt(id);
   }, []);
   const auth = useAuth();
-  const chat = useChat(auth, { messages, setMessages, reply, setReply, remember });
+  const chat = useChat(auth, { messages, setMessages, reply, setReply, remember, pending, finish });
   function newChat() {
     if (chat.busy) return;
     chat.clear();

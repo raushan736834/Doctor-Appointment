@@ -34,18 +34,27 @@ export default function useChat(auth, session) {
     setMessages((items) => [...items, { text: label || text, mine: true }]);
     try {
       let result;
+      const thread = reply?.conversation_id ?? session.pending?.conversationId;
+      const started = Date.now();
       try {
-        result = await sendTurn(text, reply?.conversation_id, auth.accessToken, request.signal);
+        result = await sendTurn(text, thread, auth.accessToken, request.signal);
       } catch (e) {
         // A 401 means Spring rejected identity before the turn was processed.
         if (e.status !== 401 || !auth.accessToken || request.signal.aborted) throw e;
         const fresh = await auth.refreshToken();
         if (!fresh || request.signal.aborted) throw e;
-        result = await sendTurn(text, reply?.conversation_id, fresh, request.signal);
+        result = await sendTurn(text, thread, fresh, request.signal);
       }
       if (request.signal.aborted) return;
       setReply(result);
-      if (auth.accessToken && result.data?.urgency !== "EMERGENCY" && checkoutPath(result.data)) session?.remember(result.data);
+      const stage = result.conversation_state;
+      if (session.pending && ["PAYMENT_PENDING", "BOOKING_CONFIRMED", "BOOKING_FAILED", "SESSION_EXPIRED"].includes(stage)) {
+        session.finish(session.pending.hold.slotId);
+      } else if (auth.accessToken && result.data?.urgency !== "EMERGENCY" && checkoutPath(result.data)) {
+        const ttl = result.remaining_ms ?? 300000;
+        if (Number.isInteger(ttl) && ttl > 0 && ttl <= 300000)
+          session.remember(result.data, started + ttl, result.conversation_id);
+      }
       setLogin(result.error_code === "LOGIN_REQUIRED" || result.data?.action === "LOGIN_REQUIRED");
       setMessages((items) => [...items, { text: readable(result), symptom: symptomResult(result.data) }]);
     } catch (e) {

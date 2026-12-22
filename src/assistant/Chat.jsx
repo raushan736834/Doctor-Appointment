@@ -111,6 +111,9 @@ function Conversation({ auth, minimize }) {
             ))}
           </div>
           {showHold && <Hold pending={session.pending}/>}
+          {showHold && session.pending.conversationId && (
+            <button className="hd-suggestion" disabled={busy} onClick={() => send("Check booking status")}>Check booking status</button>
+          )}
           {composer}
         </div>
       ) : (

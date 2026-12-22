@@ -1,3 +1,4 @@
+import {AssistantSession} from "./assistant/AssistantSession";
 import Chat from "./assistant/Chat";
 import ReservedCheckout from "./assistant/ReservedCheckout";
 import CredentialReviews from "./component/AdminComponent/CredentialReviews";
@@ -24,7 +25,7 @@ import Login from "./component/AuthComponent/Login";
 import SignUp from "./component/AuthComponent/SignUp";
 import ForgetPassword from "./component/AuthComponent/ForgetPassword";
 import { AuthProvider } from "./component/GlobalComponent/AuthProvider";
-import AppointmentDetails from "./component/UserComponent/AppointmentDetails";
+
 import RequireAuth from "./component/GlobalComponent/RequireAuth";
 import RequireOnline from "./component/GlobalComponent/RequireOnline";
 import DoctorPersonalInfo from "./component/DoctorComponent/DoctorPersonalInfo";
@@ -96,7 +97,7 @@ const AppContent = () => {
   return (
     <Router future={{ v7_relativeSplatPath: true }}>
       <NotificationProvider key={email || "guest"} userEmail={email}>
-        <ScrollToTop />
+        <AssistantSession><ScrollToTop />
         <Routes>
           <Route path="/" element={<AppLayout />}>
             <Route element={<RequireOnline />}>
@@ -124,7 +125,7 @@ const AppContent = () => {
                   <Route path="/profile" element={<UserProfile />} />
                   <Route
                     path="/appointment-details/:id"
-                    element={user?.userStatus==="SUSPENDED"?<Navigate to="/booking-details" replace/>:<AppointmentDetails />}
+                    element={<ReservedCheckout manual />}
                   />
                   <Route path="booking-details" element={<BookingDetails />} />
                 </Route>
@@ -189,7 +190,7 @@ const AppContent = () => {
 
           </Route>
           <Route path="*" element={<PageNotFound />} />
-        </Routes>
+        </Routes></AssistantSession>
       </NotificationProvider>
     </Router>
   );

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160">
+<defs>
+ <radialGradient id="porcelain" cx="40%" cy="22%" r="78%"><stop stop-color="#fff"/><stop offset=".58" stop-color="#f9fffe"/><stop offset=".88" stop-color="#c2e6e5"/><stop offset="1" stop-color="#83bcbe"/></radialGradient>
+ <linearGradient id="glass" x2=".2" y2="1"><stop stop-color="#28546a"/><stop offset=".6" stop-color="#0b2d40"/><stop offset="1" stop-color="#164456"/></linearGradient>
+ <linearGradient id="sea" x2=".5" y2="1"><stop stop-color="#55f2d3"/><stop offset=".6" stop-color="#0bb9a1"/><stop offset="1" stop-color="#067a7a"/></linearGradient>
+ <path id="star" d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12"/>
+</defs>
+<ellipse cx="100" cy="150" rx="36" ry="4" fill="#178c81" opacity=".13"/>
+<g transform="rotate(-6 99 78)">
+ <path stroke="#168c87" stroke-width="5" d="M99 36V16"/><circle cx="99" cy="13" r="9" fill="url(#sea)"/><ellipse fill="white" opacity=".8" cx="96" cy="10" rx="3" ry="2"/>
+ <rect x="35" y="55" width="128" height="37" rx="17" fill="url(#sea)"/>
+ <ellipse cx="61" cy="116" rx="11" ry="20" transform="rotate(32 61 116)" fill="url(#porcelain)"/>
+ <ellipse cx="145" cy="107" rx="11" ry="21" transform="rotate(46 145 107)" fill="url(#porcelain)"/>
+ <path d="M67 103C65 155 132 155 131 103Z" fill="url(#porcelain)"/>
+ <path d="M99 115v14m-7-7h14" stroke="#09b69e" stroke-width="6" stroke-linecap="round"/>
+ <rect x="44" y="27" width="110" height="83" rx="39" stroke="#b4e5de" fill="url(#porcelain)"/>
+ <rect x="53" y="40" width="92" height="59" rx="28" fill="url(#glass)" stroke="#98caca" stroke-width="2"/>
+ <path d="M65 56Q73 41 105 45" fill="none" stroke="white" opacity=".25" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#72ffe1"><rect x="76" y="59" rx="5" width="10" height="17"/><rect x="112" y="59" rx="5" width="10" height="17"/></g>
+ <path d="M91 80Q99 89 107 80" fill="none" stroke="#82ffe6" stroke-width="3.7" stroke-linecap="round"/>
+ <g fill="#ffac9c"><ellipse cx="72" cy="79" rx="5" ry="2.6"/><ellipse cx="126" cy="79" rx="5" ry="2.6"/></g>
+</g>
+<use href="#star" x="35" y="36" fill="#ffb646"/><use href="#star" transform="translate(165 35) scale(.85)" fill="#14b59c"/><use href="#star" transform="translate(177 54) scale(.48)" fill="#60cebd"/><use href="#star" transform="translate(26 102) scale(.64)" fill="#29c7af"/>
+</svg>

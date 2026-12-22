@@ -98,7 +98,7 @@ function format(label,value){
 }
 function refundable(row){
   const [,captured,amount,status,refundId,appointment,visit,receipt,payment,method]=row;
-  return captured>0 && amount>0 && status==="NOT_REQUIRED" && !refundId &&
+  return !row[10] && captured>0 && amount>0 && status==="NOT_REQUIRED" && !refundId &&
     appointment && ["BOOKED","RESCHEDULED","EXPIRED","CANCELLED"].includes(visit) &&
     receipt && /^pay_[a-zA-Z0-9]+$/.test(payment) && method?.toUpperCase()==="ONLINE";
 }
@@ -117,6 +117,19 @@ export function AdminReport({name,preview=false}){
   const [patient,selectPatient]=useState(null);
   const [reason,setReason]=useState("");
   useEffect(()=>{selectRefund(null);selectPatient(null);setReason("");notify("")},[name,page]);
+  async function checkPayment(receipt){
+    if(busy)return;
+    setBusy(true);
+    try{
+      const result=await api.post("/admin/payments/"+encodeURIComponent(receipt)+"/reconcile",{});
+      if(!result?.success)throw Error();
+      notify("Check finished. Review the current payment status.");
+    }catch{
+      notify("Could not confirm the check. Refresh the payment status.");
+    }finally{
+      request.refresh();setBusy(false);
+    }
+  }
   async function issueRefund(event){
     event.preventDefault();
     if(busy||!refund||!reason.trim())return;
@@ -197,7 +210,10 @@ export function AdminReport({name,preview=false}){
           <thead className="bg-slate-50 text-slate-600"><tr>{columns.map(label=><th className="p-3" key={label}>{label}</th>)}{(showRefund||name==="support"||name==="patients")&&<th>Action</th>}</tr></thead>
           <tbody>{rows.slice(0,preview?5:20).map((row,index)=><tr className="border-t" key={index}>
             {row.slice(0,columns.length).map((value,i)=><td className="px-3 py-4 break-words max-w-md" key={i}>{format(columns[i],value)}</td>)}
-            {showRefund&&<td>{refundable(row)?
+            {showRefund&&<td>{row[10]?<div>
+              <p>Review required · {row[10].replaceAll("_"," ")}</p>
+              <button className={button} disabled={busy||!!refund} onClick={()=>checkPayment(row[7])}>Check Razorpay</button>
+            </div>:refundable(row)?
               <button className={button} disabled={busy||!!refund} onClick={()=>{notify("");selectRefund(row)}}>Full refund</button>
               :row[3]==="FAILED"?"Check with Razorpay":"—"}</td>}
             {name==="patients"&&<td>{Object.hasOwn(actions,row[3])?

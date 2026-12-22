@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.svg";
+import logo from "../../assets/img/appointDoctor.jpg";
 import { useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ResetPassword from "./ResetPassword";

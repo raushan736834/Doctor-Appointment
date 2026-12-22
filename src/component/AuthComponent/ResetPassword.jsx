@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.svg"; // Fixed typo in the path
+import logo from "../../assets/img/appointDoctor.jpg"; // Fixed typo in the path
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { Link } from "react-router-dom";

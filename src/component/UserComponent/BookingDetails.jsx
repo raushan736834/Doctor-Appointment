@@ -6,7 +6,7 @@ import RescheduleModal from "../DoctorComponent/RescheduleModal";
 import { cancelAppointment } from "../../constants/Method";
 import { useToast } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import defaultImage from "../../assets/img/defaultClinicImage.svg";
+import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 import { ROLES } from "../../constants/slots";
 
 const BookedAppointments = () => {

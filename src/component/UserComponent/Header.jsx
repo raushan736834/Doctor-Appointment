@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useNotifications } from "../NotificationComponent/NotificationContext";
 import { useApiService } from "../../hooks/useAuthWithAxios";
-import defaultDoctorImage from "../../assets/img/defaultClinicImage.svg";
+import defaultDoctorImage from "../../assets/img/defaultClinicImage.jpg";
 import "./Header.css";
 
 /* ─── SVG icons (matching Navbar style) ──────────────────── */

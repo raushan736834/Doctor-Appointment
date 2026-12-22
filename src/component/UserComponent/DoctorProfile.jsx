@@ -27,7 +27,7 @@ import useDate from "../../hooks/useDate";
 import DoctorProfileShimmer from "../Shimmer/DoctorProfileShimmer";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { useAuth } from "../../component/GlobalComponent/AuthProvider";
-import defaultImage from "../../assets/img/defaultClinicImage.svg";
+import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 import { useSlots } from "../../hooks/useSlots";
 import "./DoctorProfile.css";
 

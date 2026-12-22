@@ -11,7 +11,7 @@ import {
   Heart,
   Share2,
 } from "lucide-react";
-import defaultImage from "../../assets/img/defaultClinicImage.svg"
+import defaultImage from "../../assets/img/defaultClinicImage.jpg"
 
 const DoctorCard = ({ 
   doctor = {},

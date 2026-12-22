@@ -9,7 +9,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import defaultImage from "../assets/img/defaultClinicImage.svg";
+import defaultImage from "../assets/img/defaultClinicImage.jpg";
 
 export default function AppointmentSummary({ formatDate, date, time, specialization, id, doctorData }) {
   return (

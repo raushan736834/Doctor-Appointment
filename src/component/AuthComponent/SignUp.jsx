@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.svg";
+import logo from "../../assets/img/appointDoctor.jpg";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { Link, useNavigate } from "react-router-dom";

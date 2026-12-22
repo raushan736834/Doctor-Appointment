@@ -19,7 +19,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import defaultImage from "../../../assets/img/defaultClinicImage.svg";
+import defaultImage from "../../../assets/img/defaultClinicImage.jpg";
 import { useApiService } from "../../../hooks/useAuthWithAxios";
 
 /* ─────────────────────────────────────────────

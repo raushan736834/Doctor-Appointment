@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.jpg";
+import logo from "../../assets/img/appointDoctor.svg";
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { Link, useNavigate } from "react-router-dom";
@@ -136,7 +136,6 @@ const SignUp = () => {
               // Other errors
               setErrMsg("Registration Failed");
             }
-            console.warn("Request failed");
           } finally {
             setIsLoading(false);
             actions.setSubmitting(false);

@@ -61,6 +61,7 @@ const DoctorOnboarding = () => {
     allAgreementsAccepted: false,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [stepError, setStepError] = useState("");
   const [submitError, setSubmitError] = useState(null);
   const api = useApiService();
   const { reviewSubmitted } = useAuth();
@@ -139,7 +140,6 @@ const DoctorOnboarding = () => {
         setDoctorData({});
       }
     } catch (error) {
-      console.warn("Request failed");
       setDoctorData({});
     }
   };
@@ -289,15 +289,15 @@ const DoctorOnboarding = () => {
           }
 
           // Move to next step
+          setStepError("");
           setCurrentStep(currentStep + 1);
         } else {
-          console.warn("Request failed");
           // You might want to show an error message to the user here
           throw new Error("Failed to submit data");
         }
       }
-    } catch (error) {
-      console.warn("Request failed");
+    } catch {
+      setStepError("Could not complete this step. Check your details and try again.");
     }
   };
 
@@ -430,7 +430,6 @@ const DoctorOnboarding = () => {
         setSubmitError(
           response.error || "Failed to submit application. Please try again."
         );
-        console.warn("Request failed");
       }
     } catch (error) {
       const errorMessage =
@@ -439,7 +438,6 @@ const DoctorOnboarding = () => {
         error.message ||
         "An error occurred while submitting your application. Please try again.";
       setSubmitError(errorMessage);
-      console.warn("Request failed");
     } finally {
       setIsSubmitting(false);
     }
@@ -448,6 +446,7 @@ const DoctorOnboarding = () => {
   return (
     <div className="min-h-screen py-8">
       <div className="max-w-4xl mx-auto">
+        {stepError && <p role="alert" className="text-red-700">{stepError}</p>}
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">

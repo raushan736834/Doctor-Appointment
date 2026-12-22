@@ -39,7 +39,6 @@ const DoctorDashboard = () => {
       setTotalAppointmentsLength(response.data || 0);
       setTotalRevenue(response.data * consultationFees || 0);
     } catch (error) {
-      console.warn("Request failed");
       setTotalAppointmentsLength(0);
     }
   };
@@ -75,7 +74,6 @@ const DoctorDashboard = () => {
         last: last ?? (number + 1 >= totalPages),
       });
     } catch (error) {
-      console.warn("Request failed");
       setTodayAppointments([]);
       setPaginationInfo({
         totalElements: 0,

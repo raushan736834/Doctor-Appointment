@@ -89,14 +89,12 @@ export default function usePayment({
           setIsSuccess(true);
           setIsSubmitting(false);
         } catch (err) {
-          console.warn("Request failed");
           const errorMessage = err.message || `Booking failed (Status: ${err.status || "Unknown"})`;
           setErrMsg(errorMessage);
           setIsSubmitting(false);
         }
       }
     } catch (err) {
-      console.warn("Request failed");
       const errorMessage =
         err.message ||
         (err.status === 500

@@ -89,7 +89,6 @@ export const NotificationProvider = ({ children, userEmail }) => {
       const notifications = await notificationAPI.getUserNotifications(userEmail);
       dispatch({ type: 'SET_NOTIFICATIONS', payload: notifications?.data });
     } catch (error) {
-      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
         
@@ -103,7 +102,6 @@ export const NotificationProvider = ({ children, userEmail }) => {
       await notificationAPI.markAsRead(notificationId);
       dispatch({ type: 'MARK_AS_READ', payload: notificationId });
     } catch (error) {
-      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
         
@@ -116,7 +114,6 @@ export const NotificationProvider = ({ children, userEmail }) => {
       await notificationAPI.markAllAsRead(userEmail);
       dispatch({ type: 'MARK_ALL_READ' });
     } catch (error) {
-      console.warn("Request failed");
       // Handle authentication errors
       if (error.response?.status === 401) {
         
@@ -160,9 +157,7 @@ export const NotificationProvider = ({ children, userEmail }) => {
             dispatch({ type: 'ADD_NOTIFICATION', payload: notification });
             showBrowserNotification(notification);
           }, accessToken);
-        } catch (error) {
-          console.warn("Request failed");
-        }
+        } catch { /* Do not expose request data. */ }
       }, 1000);
     }
   };

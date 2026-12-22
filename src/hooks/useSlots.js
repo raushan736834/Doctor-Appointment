@@ -77,7 +77,6 @@ export function useSlots(doctorId, date) {
           setSlots(slotTimes);
         }
       } catch (err) {
-        console.warn("Request failed");
         if (isMounted) {
           // Handle thrown errors (including 403 and other backend errors)
           const errorMessage = err.message || `Failed to fetch slots`;

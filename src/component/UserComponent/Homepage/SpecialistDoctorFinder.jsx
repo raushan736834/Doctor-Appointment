@@ -19,7 +19,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import defaultImage from "../../../assets/img/defaultClinicImage.jpg";
+import defaultImage from "../../../assets/img/defaultClinicImage.svg";
 import { useApiService } from "../../../hooks/useAuthWithAxios";
 
 /* ─────────────────────────────────────────────
@@ -97,7 +97,7 @@ const DoctorCard = ({ doctor, index, visible }) => {
         <div className="sdf-card-top">
           <div className="sdf-avatar-wrap">
             <img
-              src={doctor?.profileImage || defaultImage}
+              src={defaultImage}
               alt={name}
               className="sdf-avatar-img"
               loading="lazy"
@@ -227,7 +227,6 @@ const SpecialistDoctorsFinder = ({ isLoading, setIsLoading }) => {
       const response = await api.get(url);
       setDoctors(response?.data || []);
     } catch (error) {
-      console.warn("Request failed");
       setErr("Failed to load doctors. Please try again later.");
       setDoctors([]);
     } finally {
@@ -240,7 +239,6 @@ const SpecialistDoctorsFinder = ({ isLoading, setIsLoading }) => {
       const response = await api.get(SPECIALIST_URL);
       setSpecialties(response?.data || []);
     } catch (error) {
-      console.warn("Request failed");
       setErr("Failed to load specialists. Please try again later.");
     }
   };

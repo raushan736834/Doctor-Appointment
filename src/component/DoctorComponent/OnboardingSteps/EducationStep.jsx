@@ -176,9 +176,7 @@ const EducationStep = ({ data: initialData, onSubmit }) => {
           await onSubmit(payload);
         }
       }
-    } catch (error) {
-      console.warn("Request failed");
-    } finally {
+    } catch { /* Do not expose request data. */ } finally {
       setSubmitting(false);
     }
   };

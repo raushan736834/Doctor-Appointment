@@ -8,7 +8,6 @@ export const notificationAPI = {
       const response = await axiosInstance.get(`/api/notifications/user/${userEmail}`);
       return response.data;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },
@@ -21,7 +20,6 @@ export const notificationAPI = {
       );
       return response.data;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },
@@ -32,7 +30,6 @@ export const notificationAPI = {
       await axiosInstance.put(`/api/notifications/${notificationId}/read`);
       return true;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },
@@ -43,7 +40,6 @@ export const notificationAPI = {
       await axiosInstance.put(`/api/notifications/user/${userEmail}/mark-all-read`);
       return true;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },
@@ -54,7 +50,6 @@ export const notificationAPI = {
       await axiosInstance.delete(`/api/notifications/${notificationId}`);
       return true;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },
@@ -70,7 +65,6 @@ export const notificationAPI = {
       );
       return response.data;
     } catch (error) {
-      console.warn("Request failed");
       throw error;
     }
   },

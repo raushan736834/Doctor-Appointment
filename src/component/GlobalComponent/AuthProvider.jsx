@@ -146,9 +146,7 @@ export const AuthProvider = ({ children }) => {
         method: 'POST',
         credentials: 'include',
       });
-    } catch (error) {
-      console.warn("Request failed");
-    } finally {
+    } catch { /* Do not expose request data. */ } finally {
       dispatch({ type: 'LOGOUT' });
     }
   };
@@ -170,11 +168,9 @@ export const AuthProvider = ({ children }) => {
         });
         return token;
       }
-      console.warn('Token refresh returned no access token or unsuccessful response');
       dispatch({ type: 'TOKEN_REFRESH_FAILED' });
       return null;
     } catch (error) {
-      console.warn("Request failed");
       // Only dispatch TOKEN_REFRESH_FAILED - don't call logout here
       // The logout will be handled by RequireAuth redirecting to login
       // or by the component that catches the error

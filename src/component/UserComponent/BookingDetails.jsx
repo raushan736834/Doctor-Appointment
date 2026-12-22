@@ -6,7 +6,7 @@ import RescheduleModal from "../DoctorComponent/RescheduleModal";
 import { cancelAppointment } from "../../constants/Method";
 import { useToast } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
-import defaultImage from "../../assets/img/defaultClinicImage.jpg";
+import defaultImage from "../../assets/img/defaultClinicImage.svg";
 import { ROLES } from "../../constants/slots";
 
 const BookedAppointments = () => {
@@ -98,7 +98,6 @@ const BookedAppointments = () => {
       },
       (error) => {
         // Error callback
-        console.warn("Request failed");
         setSelectedAppointment(null);
       }
     );
@@ -155,7 +154,6 @@ const BookedAppointments = () => {
         setReviewData({ rating: 0, review: "", anonymous: false });
       }
     } catch (error) {
-      console.warn("Request failed");
       toast({
         position: "top-center",
         title: "Failed to Submit Review",

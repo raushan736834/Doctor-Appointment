@@ -7,7 +7,6 @@ export const cancelAppointment = async (
   onError = null
 ) => {
   if (!appointment) {
-    console.error("No appointment provided for cancellation");
     return false;
   }
 
@@ -49,7 +48,6 @@ export const cancelAppointment = async (
       throw new Error("Appointment cancellation failed");
     }
   } catch (error) {
-    console.warn("Request failed");
 
     // Show error toast
     toast({
@@ -83,12 +81,10 @@ export const cancelAppointmentByDoctor = async (
   onError = null
 ) => {
   if (!appointment) {
-    console.error("No appointment provided for cancellation");
     return false;
   }
 
   if (!cancelReason || !cancelReason.trim()) {
-    console.error("Cancel reason is required");
     return false;
   }
 
@@ -129,7 +125,6 @@ export const cancelAppointmentByDoctor = async (
       throw new Error("Appointment cancellation failed");
     }
   } catch (error) {
-    console.warn("Request failed");
 
     // Show error toast
     toast({
@@ -162,7 +157,6 @@ export const markAppointmentAsCompleted = async (
   onError = null
 ) => {
   if (!appointment) {
-    console.error("No appointment provided for completion");
     return false;
   }
   setIsLoading(true);
@@ -187,7 +181,6 @@ export const markAppointmentAsCompleted = async (
       throw new Error("Appointment completion failed");
     }
   } catch (error) {
-    console.warn("Request failed");
     toast({
       position: "top-center",
       title: "Appointment Completion Failed",

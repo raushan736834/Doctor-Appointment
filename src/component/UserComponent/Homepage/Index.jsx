@@ -54,7 +54,6 @@ const Index = () => {
       const response = await api.get(SPECIALIST_URL);
       setSpecialists(response.data);
     } catch (error) {
-      console.warn("Request failed");
       setErr("Failed to load specialists. Please try again later.");
     }
   };

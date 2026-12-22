@@ -4,34 +4,19 @@ import {
   Star, 
   Calendar, 
   Clock, 
-  Phone, 
-  Mail, 
   Stethoscope,
   Building2,
   CheckCircle,
   ArrowRight,
   Heart,
   Share2,
-  Award
 } from "lucide-react";
-import defaultImage from "../../assets/img/defaultClinicImage.jpg"
-
-// ✅ Robust Google Drive direct link extractor
-function getDirectGoogleDriveLink(url) {
-  if (!url) return null;
-  const match = url.match(/\/d\/([^/]+)/);
-  if (match && match[1]) {
-    return `https://drive.google.com/uc?export=view&id=${match[1]}`;
-  }
-  return url;
-}
+import defaultImage from "../../assets/img/defaultClinicImage.svg"
 
 const DoctorCard = ({ 
   doctor = {},
   availableSlots = [],
   onBookAppointment = () => {},
-  onCall = () => {},
-  onMessage = () => {},
   className = ""
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -41,34 +26,21 @@ const DoctorCard = ({
   
   // Safely extract doctor data with fallbacks
   const {
-    doctorId = doctor.doctorId,
+    doctorId = doctor.id,
     doctorName = doctor?.firstName + " "+ doctor?.lastName || "Doctor Name",
     specialization = doctor?.professional?.specialization || "General Practice",
     consultationFees = doctor?.professional?.consultationFees || 0,
     experienceYears = doctor?.professional?.yearOfExp || 0,
-    profilePhoto = null,
-    locality = doctor?.clinicInfos?.clinicAddress || "",
     clinicName = doctor?.clinicInfos?.clinicName || "",
     city = doctor?.clinicInfos?.clinicCity || "",
     state = doctor?.clinicInfos?.clinicState || "",
-    qualifications = [],
-    email = null,
-    phoneNumber = null
   } = doctor;
-
-  // Process profile photo URL
-  const photoUrl = useMemo(() => {
-    if (typeof profilePhoto === "string" && profilePhoto.trim() !== "") {
-      return getDirectGoogleDriveLink(profilePhoto);
-    }
-    return defaultImage;
-  }, [profilePhoto, defaultImage]);
 
   // Format location string
   const location = useMemo(() => {
-    const parts = [locality, city, state].filter(Boolean);
+    const parts = [city, state].filter(Boolean);
     return parts.join(", ");
-  }, [locality, city, state]);
+  }, [city, state]);
 
   const rating = doctor.averageRating ?? doctor.rating;
   const reviewCount = doctor.reviewCount;
@@ -105,7 +77,7 @@ const DoctorCard = ({
           <div className="relative flex-shrink-0 mx-auto sm:mx-0">
             <div className="w-24 h-24 rounded-2xl overflow-hidden bg-gray-100">
               <img
-                src={photoUrl || defaultImage}
+                src={defaultImage}
                 alt={doctorName}
                 className="w-full h-full object-cover"
                 onError={(e) => {
@@ -207,31 +179,6 @@ const DoctorCard = ({
           )}
         </div> */}
 
-        {/* Qualifications Preview */}
-        {qualifications && qualifications.length > 0 && (
-          <div className="mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Award className="w-4 h-4 text-blue-500" />
-              <span className="font-medium text-gray-900">Qualifications</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {qualifications.slice(0, 2).map((qual, index) => (
-                <span 
-                  key={index}
-                  className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full font-medium"
-                >
-                  {qual.qualification}
-                </span>
-              ))}
-              {qualifications.length > 2 && (
-                <span className="px-2 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
-                  +{qualifications.length - 2} more
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* Action Buttons */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
@@ -252,25 +199,6 @@ const DoctorCard = ({
           </button>
         </div>
 
-        {/* Contact Options */}
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <button
-            onClick={() => onCall(doctor)}
-            disabled={!phoneNumber}
-            className="flex items-center justify-center gap-2 py-2 px-3 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-          >
-            <Phone className="w-4 h-4" />
-            Call
-          </button>
-          <button
-            onClick={() => onMessage(doctor)}
-            disabled={!email}
-            className="flex items-center justify-center gap-2 py-2 px-3 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-          >
-            <Mail className="w-4 h-4" />
-            Message
-          </button>
-        </div>
       </div>
 
       {/* Expandable Appointment Form */}

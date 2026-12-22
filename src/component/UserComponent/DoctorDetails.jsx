@@ -100,22 +100,6 @@ const DoctorDetails = () => {
     navigate(`/specialist/${encodeURIComponent(specialization)}/${doctorId}`);
   };
 
-  const handleCall = (doctor) => {
-    if (doctor.phoneNumber) {
-      window.open(`tel:${doctor.phoneNumber}`);
-    } else {
-      alert("Phone number not available");
-    }
-  };
-
-  const handleMessage = (doctor) => {
-    if (doctor.email) {
-      window.open(`mailto:${doctor.email}`);
-    } else {
-      alert("Email not available");
-    }
-  };
-
   if (error) {
     return (
       <div className="dd-page">
@@ -217,8 +201,6 @@ const DoctorDetails = () => {
                   
                   onBookAppointment={handleBookAppointment}
                   onViewProfile={handleBookAppointment}
-                  onCall={handleCall}
-                  onMessage={handleMessage}
                   className="h-full"
                 />
               ))}

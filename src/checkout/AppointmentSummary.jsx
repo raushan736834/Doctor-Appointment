@@ -9,7 +9,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import defaultImage from "../assets/img/defaultClinicImage.jpg";
+import defaultImage from "../assets/img/defaultClinicImage.svg";
 
 export default function AppointmentSummary({ formatDate, date, time, specialization, id, doctorData }) {
   return (
@@ -50,7 +50,7 @@ export default function AppointmentSummary({ formatDate, date, time, specializat
             {/* Doctor Info Card */}
             <div className="co-doc-card co-inner-card" style={{ animationDelay: "0.2s" }}>
               <img
-                src={defaultImage || doctorData.profilePhoto}
+                src={defaultImage}
                 alt={doctorData.doctorName}
                 className="co-doc-img"
                 onError={(e) => {

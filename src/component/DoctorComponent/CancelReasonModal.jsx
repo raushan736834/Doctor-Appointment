@@ -49,7 +49,6 @@ const CancelReasonModal = ({
       // Close the modal after successful confirmation
       handleClose();
     } catch (error) {
-      console.warn("Request failed");
       alert("Failed to cancel appointment. Please try again.");
     } finally{
       handleClose();

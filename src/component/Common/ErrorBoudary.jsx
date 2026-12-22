@@ -6,32 +6,10 @@ import React from "react";
  * Catches JavaScript errors anywhere in the child component tree
  */
 export class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { 
-      hasError: false, 
-      error: null, 
-      errorInfo: null 
-    };
-  }
+  state = { hasError: false };
 
-  static getDerivedStateFromError(error) {
-    // Update state so the next render will show the fallback UI
+  static getDerivedStateFromError() {
     return { hasError: true };
-  }
-
-  componentDidCatch(error, errorInfo) {
-    // Log error details
-    this.setState({
-      error: error,
-      errorInfo: errorInfo
-    });
-    
-    // Log to error reporting service
-    console.warn("Request failed");
-    
-    // You can also log the error to an error reporting service here
-    // logErrorToService(error, errorInfo);
   }
 
   handleReload = () => {
@@ -88,25 +66,6 @@ export class ErrorBoundary extends React.Component {
               </button>
             </div>
             
-            {/* Show error details in development */}
-            {process.env.NODE_ENV === "development" && this.state.error && (
-              <details className="mt-6 text-left">
-                <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700">
-                  Error Details (Development Only)
-                </summary>
-                <div className="mt-2 p-3 bg-gray-100 rounded text-xs font-mono text-gray-700 overflow-auto max-h-40">
-                  <div className="mb-2">
-                    <strong>Error:</strong> {this.state.error.toString()}
-                  </div>
-                  <div>
-                    <strong>Stack Trace:</strong>
-                    <pre className="whitespace-pre-wrap">
-                      {this.state.errorInfo.componentStack}
-                    </pre>
-                  </div>
-                </div>
-              </details>
-            )}
           </div>
         </div>
       );

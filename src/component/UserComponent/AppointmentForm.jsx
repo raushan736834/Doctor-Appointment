@@ -39,7 +39,6 @@ const AppointmentForm = ({
       setOperatingHours(response.data);
     } catch (error) {
       setOperatingHoursError(error.message);
-      console.warn("Request failed");
     } finally {
       setLoadingDoctor(false);
     }

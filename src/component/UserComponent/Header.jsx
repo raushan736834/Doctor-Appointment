@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useNotifications } from "../NotificationComponent/NotificationContext";
 import { useApiService } from "../../hooks/useAuthWithAxios";
-import defaultDoctorImage from "../../assets/img/defaultClinicImage.jpg";
+import defaultDoctorImage from "../../assets/img/defaultClinicImage.svg";
 import "./Header.css";
 
 /* ─── SVG icons (matching Navbar style) ──────────────────── */
@@ -209,7 +209,7 @@ const NavSearchbar = () => {
                       onMouseEnter={() => setSelectedIndex(index)}
                     >
                       <img
-                        src={doctor.profileImage || defaultDoctorImage}
+                        src={defaultDoctorImage}
                         alt={doctor.firstName}
                         className="ns-suggestion-avatar"
                         onError={(e) => { e.target.src = defaultDoctorImage; }}

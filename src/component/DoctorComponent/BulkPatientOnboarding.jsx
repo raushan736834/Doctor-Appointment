@@ -46,7 +46,6 @@ const BulkPatientOnboarding = () => {
       setInputText("");
       
     } catch (error) {
-      console.warn("Request failed");
       toast({
         title: "Error",
         description:

@@ -91,7 +91,6 @@ export default function Appointments() {
         last: last ?? (number + 1 >= totalPages),
       });
     } catch (error) {
-      console.warn("Request failed");
       setTodayAppointments([]);
       setPaginationInfo({
         totalElements: 0,
@@ -186,7 +185,6 @@ export default function Appointments() {
         },
         (error, appointment) => {
           // Error callback
-          console.warn("Request failed");
           setShowCancelModal(false);
           setSelectedAppointment(null);
         }

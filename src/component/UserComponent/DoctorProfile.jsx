@@ -27,7 +27,7 @@ import useDate from "../../hooks/useDate";
 import DoctorProfileShimmer from "../Shimmer/DoctorProfileShimmer";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { useAuth } from "../../component/GlobalComponent/AuthProvider";
-import defaultImage from "../../assets/img/defaultClinicImage.jpg";
+import defaultImage from "../../assets/img/defaultClinicImage.svg";
 import { useSlots } from "../../hooks/useSlots";
 import "./DoctorProfile.css";
 
@@ -500,7 +500,7 @@ const DoctorProfile = ({
                   )}
                   
                   <img
-                    src={defaultImage || doctor?.profileImage}
+                    src={defaultImage}
                     alt={doctor?.firstName}
                     className="dp-image"
                     onError={(e) => {
@@ -510,7 +510,7 @@ const DoctorProfile = ({
                   />
                   <div 
                     className="w-full h-full bg-gradient-to-br from-teal-400 to-teal-600 hidden items-center justify-center text-white font-bold text-5xl rounded-3xl" 
-                    style={{display: (!defaultImage && !doctor?.profileImage) ? 'flex' : 'none', position: 'absolute', top: 0, left: 0}}
+                    style={{display: (!defaultImage) ? 'flex' : 'none', position: 'absolute', top: 0, left: 0}}
                   >
                     {doctor?.firstName?.charAt(0) || "D"}
                   </div>

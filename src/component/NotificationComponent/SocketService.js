@@ -50,9 +50,7 @@ class WebSocketService {
             try {
               const notification = JSON.parse(message.body);
               onNotificationReceived(notification);
-            } catch (error) {
-              console.warn("Request failed");
-            }
+            } catch { /* Do not expose request data. */ }
           },
           {
             // Subscription headers if needed
@@ -72,8 +70,6 @@ class WebSocketService {
 
       // Error callback
       onStompError: (frame) => {
-        console.warn("Request failed");
-        console.warn("Request failed");
         this.connected = false;
 
         // Handle authentication errors
@@ -98,7 +94,6 @@ class WebSocketService {
 
       // Web socket error callback
       onWebSocketError: (error) => {
-        console.warn("Request failed");
         this.connected = false;
       },
     });
@@ -135,8 +130,6 @@ class WebSocketService {
         body: JSON.stringify(body),
         headers,
       });
-    } else {
-      console.warn('Cannot send message: WebSocket not connected');
     }
   }
 

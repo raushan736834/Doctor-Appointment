@@ -2,7 +2,7 @@ import { useRef, useEffect, useState } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { useAuth } from "../GlobalComponent/AuthProvider";
-import logo from "../../assets/img/appointDoctor.jpg";
+import logo from "../../assets/img/appointDoctor.svg";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useToast } from "@chakra-ui/react";
 import {
@@ -98,7 +98,6 @@ const Login = () => {
         }
       }
     } catch (err) {
-      console.warn("Request failed");
       const backendMessage =
       err.response?.data?.message || err.message || "Login Failed";
       setErrors({ server: backendMessage });

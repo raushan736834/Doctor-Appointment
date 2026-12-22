@@ -102,7 +102,6 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
         onClose();
       }
     } catch (error) {
-      console.warn("Request failed");
       alert("Error rescheduling appointment. Please try again.");
     } finally {
       setIsLoading(false);

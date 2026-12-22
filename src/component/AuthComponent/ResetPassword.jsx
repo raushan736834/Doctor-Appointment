@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.jpg"; // Fixed typo in the path
+import logo from "../../assets/img/appointDoctor.svg"; // Fixed typo in the path
 import { Formik, Field, Form, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { Link } from "react-router-dom";
@@ -63,14 +63,12 @@ const ResetPassword = ({ email }) => {
                 // Other errors
                 setErrMsg("Registration Failed");
               }
-              console.warn("Request failed");
               errRef.current.focus();
             } finally {
               actions.setSubmitting(false);
             }
           }}
         >
-          {/* console.log(email); */}
           {({ isValid, isSubmitting }) => (
             <>
               <div className="sm:mx-auto sm:w-full sm:max-w-sm mt-6">

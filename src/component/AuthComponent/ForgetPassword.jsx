@@ -1,4 +1,4 @@
-import logo from "../../assets/img/appointDoctor.jpg";
+import logo from "../../assets/img/appointDoctor.svg";
 import { useRef, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import ResetPassword from "./ResetPassword";
@@ -81,8 +81,6 @@ const ForgetPassword = () => {
   //         withCredentials: true,
   //       }
   //     );
-  //     console.log(JSON.stringify(response?.data));
-  //     console.log(JSON.stringify(response));
 
   //     setUser("");
   //     setOtp("");

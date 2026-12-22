@@ -72,7 +72,6 @@ axiosInstance.interceptors.response.use(
 
     // If this is a refresh token request that failed, don't retry - just reject
     if (originalRequest?.url?.includes('/auth/refresh-token')) {
-      console.warn("Request failed");
       // Don't logout here - let the refreshToken function handle it
       return Promise.reject(error);
     }
@@ -126,7 +125,6 @@ axiosInstance.interceptors.response.use(
           // Retry the original request with the new token
           return axiosInstance(originalRequest);
         } else {
-          console.error('Token refresh returned null - refresh token may be expired');
           // Reject all queued requests
           failedQueue.forEach(({ reject }) => reject(error));
           failedQueue = [];
@@ -136,7 +134,6 @@ axiosInstance.interceptors.response.use(
           return Promise.reject(error);
         }
       } catch (refreshError) {
-        console.warn("Request failed");
         // Reject all queued requests
         failedQueue.forEach(({ reject }) => reject(refreshError));
         failedQueue = [];

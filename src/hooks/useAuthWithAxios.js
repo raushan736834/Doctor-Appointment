@@ -65,7 +65,6 @@ export const useApiService = () => {
                             response?.data?.message ||
                             response?.error || 
                             `Request failed with status ${status}`;
-        console.warn("Request failed");
         
         // Throw error for any backend error response
         throw new ApiError(errorMessage, status, response?.data);
@@ -80,18 +79,12 @@ export const useApiService = () => {
       }
       
       // Handle axios errors
-      console.warn("Request failed");
       
       const status = error.response?.status;
       const errorMessage = error.response?.data?.error || 
                           error.response?.data?.message || 
                           error.message || 
                           'An error occurred';
-      
-      // Explicitly handle 403 Forbidden errors
-      if (status === 403) {
-        console.warn("Request failed");
-      }
       
       // Throw error for any backend error response
       throw new ApiError(errorMessage, status, error.response?.data);

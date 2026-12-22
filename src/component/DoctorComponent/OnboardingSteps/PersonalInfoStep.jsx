@@ -116,7 +116,6 @@ const PersonalInfoStep = ({ updateData, data, onSubmit }) => {
         return false;
       }
     } catch (err) {
-      console.warn("Request failed");
       setErrors({
         submit: "An error occurred while submitting the form",
       });
@@ -140,7 +139,6 @@ const PersonalInfoStep = ({ updateData, data, onSubmit }) => {
         };
         reader.readAsDataURL(file);
       } catch (error) {
-        console.warn("Request failed");
         setIsUploading(false);
       }
     }

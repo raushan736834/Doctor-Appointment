@@ -1,7 +1,7 @@
 import ReservationCountdown from "../../checkout/ReservationCountdown";
 import useCheckout from "../../hooks/useCheckout";
 import { useRef, useEffect } from "react";
-import { Check, User, CheckCircle, ArrowRight, Lock, Zap, Headset, ShieldCheck } from "lucide-react";
+import { User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { CoolLoader } from "../Common/LoaderApp";
 import "./AppointmentDetails.css";
@@ -11,6 +11,9 @@ import PaymentMethodSelector from "../../checkout/PaymentMethodSelector";
 import BookingSuccess from "../../checkout/BookingSuccess";
 import PaymentModal from "../../checkout/PaymentModal";
 import CheckoutToast from "../../checkout/CheckoutToast";
+import CheckoutProgress from "./CheckoutProgress";
+import CheckoutSubmit from "./CheckoutSubmit";
+import CheckoutAssurances from "./CheckoutAssurances";
 
 const AppointmentDetails = ({ reservation, manual = false }) => {
   const {
@@ -105,33 +108,7 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
     <div className="co-page-bg">
       <div className="co-page-container">
         {/* Booking Flow Progress Indicator */}
-        <div className="co-progress-wrap">
-          {/* Step 1: Select Doctor (Completed) */}
-          <div className="co-step-item completed">
-            <div className="co-step-circle">
-              <Check className="w-5 h-5" strokeWidth={3} />
-            </div>
-            <span className="co-step-label">Select Doctor</span>
-          </div>
-
-          <div className="co-connecting-line completed"></div>
-
-          {/* Step 2: Pick Date & Time (Completed) */}
-          <div className="co-step-item completed">
-            <div className="co-step-circle">
-              <Check className="w-5 h-5" strokeWidth={3} />
-            </div>
-            <span className="co-step-label">Pick Date & Time</span>
-          </div>
-
-          <div className="co-connecting-line"></div>
-
-          {/* Step 3: Confirm Booking (Active) */}
-          <div className="co-step-item active">
-            <div className="co-step-circle">3</div>
-            <span className="co-step-label">Confirm Booking</span>
-          </div>
-        </div>
+        <CheckoutProgress />
 
         {/* Page Header */}
         <div className="co-page-header">
@@ -203,50 +180,14 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
                 )}
 
                 {/* Submit Button */}
-                <div
-                  className="co-confirm-btn-wrapper"
-                  style={{ opacity: 0, animation: "slideUpIn 0.5s ease 0.6s forwards" }}
-                >
-                  <div className="co-mobile-fee">₹{doctorData?.professional?.consultationFees || "500"}</div>
-                  <div className="co-confirm-btn-container">
-                    {/* Form overlay shown while submitting */}
-                    {isSubmitting && <div className="co-form-overlay" />}
-
-                    <button
-                      type="button"
-                      onClick={handleSubmit}
-                      disabled={isSubmitting || isSuccess || !isFormValid()}
-                      className={`co-confirm-btn ${isSubmitting ? "loading" : ""} ${isSuccess ? "success" : ""}`}
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <div className="co-cb-spinner" />
-                          <span>
-                            {selectedPayment === "online" ? "Redirecting to payment..." : "Processing..."}
-                          </span>
-                        </>
-                      ) : isSuccess ? (
-                        <>
-                          <Check className="co-cb-icon text-white" />
-                          <span>Booking Confirmed!</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle className="co-cb-icon" />
-                          <div className="co-cb-text-group">
-                            <span className="co-cb-label">Confirm Booking</span>
-                            <span className="co-cb-subtext">
-                              {selectedPayment === "online"
-                                ? `₹${doctorData?.professional?.consultationFees || "500"}`
-                                : "No payment now"}
-                            </span>
-                          </div>
-                          <ArrowRight className="co-cb-arrow" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
+                <CheckoutSubmit
+                  doctorData={doctorData}
+                  isSubmitting={isSubmitting}
+                  handleSubmit={handleSubmit}
+                  isSuccess={isSuccess}
+                  isFormValid={isFormValid}
+                  selectedPayment={selectedPayment}
+                />
 
                 {/* Success Panel */}
                 {isSuccess && (
@@ -263,33 +204,7 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
                   />
                 )}
 
-                {/* Trust Badges */}
-                {!isSuccess && (
-                  <div
-                    className="co-trust-badges"
-                    style={{ opacity: 0, animation: "slideUpIn 0.5s ease 0.7s forwards" }}
-                  >
-                    <div className="co-tb-item">
-                      <Lock className="w-4 h-4" /> SSL Secure
-                    </div>
-                    <div className="co-tb-item">
-                      <Zap className="w-4 h-4" /> Instant Confirmation
-                    </div>
-                    <div className="co-tb-item">
-                      <Headset className="w-4 h-4" /> 24/7 Support
-                    </div>
-                  </div>
-                )}
-
-                {/* Security Notice */}
-                {!isSuccess && (
-                  <div className="co-security-note" style={{ animationDelay: "0.8s" }}>
-                    <ShieldCheck className="w-5 h-5 co-sn-icon" />
-                    <p className="co-sn-text">
-                      Your payment and personal information are secured with end-to-end encryption
-                    </p>
-                  </div>
-                )}
+                <CheckoutAssurances isSuccess={isSuccess} />
               </div>
             </div>
           </div>

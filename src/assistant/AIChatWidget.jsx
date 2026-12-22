@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { MessageCircle, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import Chat from "./Chat";
+import "./assistant.css";
 import { useAssistantSession } from "./AssistantSession";
+
+const Chat = lazy(() => import("./Chat"));
 
 export default function AIChatWidget() {
   const [open, setOpen] = useState(false);
@@ -26,7 +28,7 @@ export default function AIChatWidget() {
     panel.current?.focus({ preventScroll: true });
     function onEscape(event) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (document.querySelector('dialog[open]') || event.target.closest?.('[role="dialog"]')) return;
+      if (document.querySelector("dialog[open]") || event.target.closest?.('[role="dialog"]')) return;
       // A quick-action button can unmount and return browser focus to the body.
       if (event.target === document.body || panel.current?.contains(event.target)) minimize();
     }
@@ -37,16 +39,27 @@ export default function AIChatWidget() {
   return (
     <>
       <div className="hd-launcher" hidden={open}>
-        <button ref={launcher} aria-expanded={open} aria-controls="hd-widget"
-          onClick={() => setOpen(true)}>
-          <MessageCircle size={20}/> Ask HeyDoctor
-          {ready && <span className="hd-dot" aria-label="Checkout pending"/>}
+        <button ref={launcher} aria-expanded={open} aria-controls="hd-widget" onClick={() => setOpen(true)}>
+          <MessageCircle size={20} /> Ask HeyDoctor
+          {ready && <span className="hd-dot" aria-label="Checkout pending" />}
         </button>
-        <Link to="/assistant" aria-label="Open full assistant"><ArrowUpRight size={19}/></Link>
+        <Link to="/assistant" aria-label="Open full assistant">
+          <ArrowUpRight size={19} />
+        </Link>
       </div>
-      <aside id="hd-widget" ref={panel} tabIndex={-1} hidden={!open}
-        aria-label="Assistant window" className="hd-widget">
-        {open && <Chat minimize={minimize}/>}
+      <aside
+        id="hd-widget"
+        ref={panel}
+        tabIndex={-1}
+        hidden={!open}
+        aria-label="Assistant window"
+        className="hd-widget"
+      >
+        {open && (
+          <Suspense fallback={<p role="status">Loading assistant…</p>}>
+            <Chat minimize={minimize} />
+          </Suspense>
+        )}
       </aside>
     </>
   );

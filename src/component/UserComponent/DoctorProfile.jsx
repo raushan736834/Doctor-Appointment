@@ -1,3 +1,4 @@
+import ClinicContacts from "./ClinicContacts";
 import React, { useEffect, useState, useMemo } from "react";
 import { useBookedSlots } from "../../hooks/useBookedSlots";
 import {
@@ -5,8 +6,6 @@ import {
   Star,
   Calendar,
   Clock,
-  Phone,
-  Mail,
   Award,
   Stethoscope,
   GraduationCap,
@@ -27,7 +26,7 @@ import useDate from "../../hooks/useDate";
 import DoctorProfileShimmer from "../Shimmer/DoctorProfileShimmer";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { useAuth } from "../../component/GlobalComponent/AuthProvider";
-import defaultImage from "../../assets/img/defaultClinicImage.jpg";
+import defaultImage from "../../assets/img/defaultClinicImage.svg";
 import { useSlots } from "../../hooks/useSlots";
 import "./DoctorProfile.css";
 
@@ -35,8 +34,6 @@ const FETCH_DOCTOR_DATA = "/api/public/getDoctor";
 
 const DoctorProfile = ({
   reviewsData = null,
-  onCall = () => {},
-  onMessage = () => {},
 }) => {
   const defaultReviews = [
     {
@@ -580,10 +577,11 @@ const DoctorProfile = ({
                   <button disabled={suspended} className="dp-btn-primary" onClick={() => document.getElementById('booking-section')?.scrollIntoView({behavior: 'smooth'})}>
                     Book Appointment
                   </button>
-                  <button className="dp-btn-secondary" onClick={onMessage}>
-                    <MessageCircle className="w-5 h-5" />
-                    Message
-                  </button>
+                  {(doctor?.clinicInfos?.clinicPhone?.trim() || doctor?.clinicInfos?.clinicEmail?.trim()) && (
+                    <a className="dp-btn-secondary" href="#clinic-info">
+                      <MessageCircle className="w-5 h-5" /> Contact clinic
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -891,19 +889,9 @@ const DoctorProfile = ({
                 {!selectedDate || !selectedTimeSlot ? "Select a Time Slot" : `Confirm Booking — ₹${doctor?.professional?.consultationFees || "500"}`}
               </button>
 
-              {/* Secondary Actions */}
-              <div className="dp-secondary-row">
-                <button onClick={() => onCall(doctor)} className="dp-btn-outline">
-                  <Phone className="w-4 h-4" /> Call
-                </button>
-                <button onClick={() => onMessage(doctor)} className="dp-btn-outline">
-                  <MessageSquare className="w-4 h-4" /> Message
-                </button>
-              </div>
-
               {/* Clinic Info */}
-              {doctor?.clinicInfos?.clinicName && (
-                <div className="dp-clinic-sec">
+              {(doctor?.clinicInfos?.clinicName || doctor?.clinicInfos?.clinicPhone?.trim() || doctor?.clinicInfos?.clinicEmail?.trim()) && (
+                <div id="clinic-info" className="dp-clinic-sec scroll-mt-24">
                   <div className="dp-label-row">
                     <Building2 className="w-5 h-5 dp-label-icon" />
                     <h3 className="dp-label-text">Clinic Information</h3>
@@ -916,6 +904,7 @@ const DoctorProfile = ({
                         {formatLocation(doctor)}
                       </p>
                     )}
+                    <ClinicContacts clinic={doctor.clinicInfos} />
                     <div className="dp-clinic-verified">
                       <ShieldCheck className="w-4 h-4" />
                       <span>Verified Clinic</span>

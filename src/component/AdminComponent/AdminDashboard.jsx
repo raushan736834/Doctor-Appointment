@@ -53,6 +53,10 @@ export default function AdminDashboard(){
   return <section>
     <Heading title="Dashboard" request={request}/>
     {stats&&<>
+      {stats.paymentReviews>0 && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+        <strong>{stats.paymentReviews} {stats.paymentReviews===1?"payment needs":"payments need"} review</strong>
+        <Link to="/admin/payments" className="font-semibold underline">Review payments and refunds</Link>
+      </div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map(([key,label,path])=><Link key={key} to={"/admin/"+path}
           className={panel+" hover:border-indigo-400 "+(key.endsWith("Paise")?"sm:col-span-2":"")}>

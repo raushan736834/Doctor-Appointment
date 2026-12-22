@@ -1,93 +1,28 @@
-import axiosInstance from "../../config/axiosConfig";
-
-// Notification API functions using your axios instance
+import http from "../../config/axiosConfig";
+const root = "/api/notifications";
+const user = (email) => root + "/user/" + encodeURIComponent(email);
+async function read(path, options) {
+  const { data } = await http.get(path, options);
+  if (!data?.success) throw new Error("Notification request failed");
+  return data.data;
+}
 export const notificationAPI = {
-  // Get all notifications for a user
-  getUserNotifications: async (userEmail) => {
-    try {
-      const response = await axiosInstance.get(`/api/notifications/user/${userEmail}`);
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
+  page: async (before, signal) => {
+    const page = await read(root, { params: { size: 20, before: before ?? undefined }, signal });
+    if (!Array.isArray(page?.items)) throw new Error("Invalid inbox");
+    return page;
   },
-
-  // Get unread count for a user
-  getUnreadCount: async (userEmail) => {
-    try {
-      const response = await axiosInstance.get(
-        `/api/notifications/user/${userEmail}/unread-count`
-      );
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
+  count: async (email, signal) => {
+    const count = await read(user(email) + "/unread-count", { signal });
+    if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid count");
+    return count;
   },
-
-  // Mark a single notification as read
-  markAsRead: async (notificationId) => {
-    try {
-      await axiosInstance.put(`/api/notifications/${notificationId}/read`);
-      return true;
-    } catch (error) {
-      throw error;
-    }
+  markAsRead: (id) => http.put(root + "/" + id + "/read"),
+  markAllAsRead: (email) => http.put(user(email) + "/mark-all-read"),
+  preferences: () => read(root + "/preferences"),
+  save: async (input) => {
+    const { data } = await http.put(root + "/preferences", input);
+    if (!data?.success || !data.data) throw new Error("Cannot save preferences");
+    return data.data;
   },
-
-  // Mark all notifications as read for a user
-  markAllAsRead: async (userEmail) => {
-    try {
-      await axiosInstance.put(`/api/notifications/user/${userEmail}/mark-all-read`);
-      return true;
-    } catch (error) {
-      throw error;
-    }
-  },
-
-  // Delete a notification
-  deleteNotification: async (notificationId) => {
-    try {
-      await axiosInstance.delete(`/api/notifications/${notificationId}`);
-      return true;
-    } catch (error) {
-      throw error;
-    }
-  },
-
-  // Get notifications with pagination
-  getNotificationsPaginated: async (userEmail, page = 0, size = 20) => {
-    try {
-      const response = await axiosInstance.get(
-        `/api/notifications/user/${userEmail}/paginated`,
-        {
-          params: { page, size },
-        }
-      );
-      return response.data;
-    } catch (error) {
-      throw error;
-    }
-  },
-};
-
-// Auth-related notification functions
-export const authNotificationAPI = {
-  // Check if user has notification permissions
-  hasNotificationPermission: () => {
-    return "Notification" in window && Notification.permission === "granted";
-  },
-
-  // Request browser notification permission
-  requestNotificationPermission: async () => {
-    if ("Notification" in window) {
-      const permission = await Notification.requestPermission();
-      return permission === "granted";
-    }
-    return false;
-  },
-
-  // Note: getUserInfoForSocket and handleSocketAuthError were removed
-  // because they used hooks inside object methods, which violates React's Rules of Hooks.
-  // If you need these functions, they should be implemented as custom hooks or
-  // accept the auth context as a parameter instead.
 };

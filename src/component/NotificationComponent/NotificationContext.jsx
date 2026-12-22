@@ -1,180 +1,130 @@
-import React, { createContext, useContext, useReducer, useEffect } from "react";
-import { notificationAPI, authNotificationAPI } from "./NotificationAPI";
-
+import { createContext, useContext, useReducer, useEffect, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notificationAPI as api } from "./NotificationAPI";
 import { useAuth } from "../GlobalComponent/AuthProvider";
+const NotificationContext = createContext(null);
+const inboxKey = ["notifications", "inbox"];
+const countKey = ["notifications", "unread"];
 
-const NotificationContext = createContext();
-
-const notificationReducer = (state, action) => {
-  switch (action.type) {
-    case "SET_NOTIFICATIONS": {
-      const byId = new Map(action.payload.map((item) => [item.id, item]));
-      // A push can arrive while the initial inbox request is still in flight.
-      const notifications = [...state.notifications.filter((item) => !byId.has(item.id)), ...byId.values()];
-      return {
-        ...state,
-        notifications,
-        unreadCount: notifications.filter((n) => !n.read).length,
-      };
-    }
-    case "ADD_NOTIFICATION":
-      if (state.notifications.some((item) => item.id === action.payload.id)) return state;
-      return {
-        ...state,
-        notifications: [action.payload, ...state.notifications],
-        unreadCount: state.unreadCount + 1,
-      };
-    case "MARK_AS_READ":
-      if (!state.notifications.some((n) => n.id === action.payload && !n.read)) return state;
-      return {
-        ...state,
-        notifications: state.notifications.map((n) => (n.id === action.payload ? { ...n, read: true } : n)),
-        unreadCount: Math.max(0, state.unreadCount - 1),
-      };
-    case "MARK_ALL_READ":
-      return {
-        ...state,
-        notifications: state.notifications.map((n) => ({ ...n, read: true })),
-        unreadCount: 0,
-      };
-    case "SET_CONNECTION_STATUS":
-      return {
-        ...state,
-        connected: action.payload,
-      };
-    default:
-      return state;
-  }
-};
-
-export const NotificationProvider = ({ children, userEmail }) => {
-  const { accessToken } = useAuth();
-  const [state, dispatch] = useReducer(notificationReducer, {
-    notifications: [],
-    unreadCount: 0,
-    connected: false,
+// Only the dashboard reads pages. Other routes need just the badge count.
+export function useInbox() {
+  const result = useInfiniteQuery({
+    queryKey: inboxKey,
+    initialPageParam: null,
+    queryFn: ({ pageParam, signal }) => api.page(pageParam, signal),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    staleTime: 0,
   });
+  const items = result.data?.pages.flatMap((p) => p.items) ?? [];
+  return {
+    notifications: [...new Map(items.map((n) => [n.id, n])).values()],
+    pending: result.isPending,
+    failed: result.isError,
+    more: result.hasNextPage,
+    loading: result.isFetching,
+    loadMore: () => result.fetchNextPage(),
+  };
+}
 
-  const [attempt, retry] = useReducer((n) => n + 1, 0);
+function desktop(item) {
+  if (window.Notification?.permission !== "granted") return;
+  try {
+    const banner = new Notification("HeyDoctor", {
+      body: "You have a new notification.",
+      tag: "inbox-" + item.id,
+    });
+    banner.onclick = () => {
+      window.focus();
+      banner.close();
+    };
+    setTimeout(() => banner.close(), 5000);
+  } catch {
+    /* Some mobile browsers require a service worker. */
+  }
+}
+export function NotificationProvider({ children, userEmail }) {
+  const { accessToken } = useAuth();
+  const client = useQueryClient();
+  const [connected, setConnected] = useState(false);
+  const [attempt, reconnect] = useReducer((n) => n + 1, 0);
+  const [actionError, setError] = useState(false);
+  const count = useQuery({
+    queryKey: countKey,
+    enabled: Boolean(userEmail && accessToken),
+    queryFn: ({ signal }) => api.count(userEmail, signal),
+    refetchInterval: 60000,
+  });
+  const refreshNotifications = () => {
+    setError(false);
+    client.invalidateQueries({ queryKey: ["notifications"] });
+  };
   useEffect(() => {
     if (!userEmail || !accessToken) return;
-    let active = true;
-    let socket;
-    let timer;
-    fetchNotifications(userEmail);
-    // An account can change while the transport chunk is downloading.
+    let active = true,
+      socket,
+      timer;
+    let previouslyConnected = false;
+    const seen = new Set();
     import("./SocketService")
       .then(({ default: service }) => {
         if (!active) return;
         socket = service;
         socket.connect(
           userEmail,
-          (notification) => {
-            if (!active) return;
-            dispatch({ type: "ADD_NOTIFICATION", payload: notification });
-            showBrowserNotification(notification);
+          (item) => {
+            if (!active || !item?.id || seen.has(item.id) || item.userEmail !== userEmail) return;
+            seen.add(item.id);
+            if (seen.size > 100) seen.delete(seen.values().next().value);
+            desktop(item);
+            refreshNotifications();
           },
           accessToken,
         );
         timer = setInterval(() => {
-          dispatch({ type: "SET_CONNECTION_STATUS", payload: socket.isConnected() });
+          const live = socket.isConnected();
+          if (live && !previouslyConnected) refreshNotifications();
+          previouslyConnected = live;
+          setConnected(live);
         }, 1000);
       })
       .catch(() => {
-        if (active) dispatch({ type: "SET_CONNECTION_STATUS", payload: false });
+        if (active) setConnected(false);
       });
     return () => {
       active = false;
       clearInterval(timer);
       socket?.disconnect();
+      setConnected(false);
     };
-  }, [userEmail, accessToken, attempt]);
+  }, [userEmail, accessToken, attempt, client]);
 
-  const fetchNotifications = async (userEmail) => {
+  async function mark(id) {
     try {
-      const notifications = await notificationAPI.getUserNotifications(userEmail);
-      dispatch({ type: "SET_NOTIFICATIONS", payload: notifications?.data });
-    } catch (error) {
-      // Handle authentication errors
-      if (error.response?.status === 401) {
-        // The axios interceptor will handle token refresh automatically
-      }
+      if (id == null) await api.markAllAsRead(userEmail);
+      else await api.markAsRead(id);
+      refreshNotifications();
+    } catch {
+      setError(true);
     }
-  };
-
-  const markAsRead = async (notificationId) => {
-    try {
-      await notificationAPI.markAsRead(notificationId);
-      dispatch({ type: "MARK_AS_READ", payload: notificationId });
-    } catch (error) {
-      // Handle authentication errors
-      if (error.response?.status === 401) {
-      }
-    }
-  };
-
-  const markAllAsRead = async (userEmail) => {
-    try {
-      await notificationAPI.markAllAsRead(userEmail);
-      dispatch({ type: "MARK_ALL_READ" });
-    } catch (error) {
-      // Handle authentication errors
-      if (error.response?.status === 401) {
-      }
-    }
-  };
-
-  const showBrowserNotification = (notification) => {
-    if (authNotificationAPI.hasNotificationPermission()) {
-      const browserNotification = new Notification(notification.title, {
-        body: notification.message,
-        tag: `notification-${notification.id}`,
-        requireInteraction: false,
-        silent: false,
-      });
-
-      // Auto-close after 5 seconds
-      setTimeout(() => {
-        browserNotification.close();
-      }, 5000);
-
-      // Handle click on browser notification
-      browserNotification.onclick = () => {
-        window.focus();
-        browserNotification.close();
-        // You can add navigation logic here
-      };
-    }
-  };
-
-  const requestNotificationPermission = async () => {
-    return await authNotificationAPI.requestNotificationPermission();
-  };
-
-  const reconnect = () => retry();
-
+  }
   return (
     <NotificationContext.Provider
       value={{
-        notifications: state.notifications,
-        unreadCount: state.unreadCount,
-        connected: state.connected,
-        markAsRead,
-        markAllAsRead,
-        requestNotificationPermission,
+        unreadCount: count.data ?? 0,
+        connected,
+        actionError: actionError || count.isError,
+        markAsRead: mark,
+        markAllAsRead: () => mark(),
         reconnect,
-        refreshNotifications: () => fetchNotifications(userEmail),
+        refreshNotifications,
       }}
     >
       {children}
     </NotificationContext.Provider>
   );
-};
-
-export const useNotifications = () => {
-  const context = useContext(NotificationContext);
-  if (!context) {
-    throw new Error("useNotifications must be used within a NotificationProvider");
-  }
-  return context;
-};
+}
+export function useNotifications() {
+  const value = useContext(NotificationContext);
+  if (!value) throw new Error("NotificationProvider required");
+  return value;
+}

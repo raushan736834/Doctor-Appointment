@@ -1,5 +1,8 @@
+import VisitDesk, { refundBlock } from "./VisitDesk";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useAdmin } from "./AdminAccess";
+import ReportFilters from "./ReportFilters";
+import Preview, { Badge } from "./Preview";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFinancialWrite, invalidateVisits } from "../../query/client";
@@ -15,7 +18,7 @@ const consequences = {
 const reports = {
   patients: ["Patients", "Email", "First name", "Last name", "Status"],
   directory: ["Doctor directory", "Doctor ID", "First name", "Last name", "Status"],
-  appointments: ["Appointments", "Booking ID", "Date", "Time", "Doctor ID", "Status", "Payment method"],
+  appointments: ["Appointments", "Booking ID", "Date", "Time", "Doctor", "Status", "Payment method"],
   payments: [
     "Payments & refunds",
     "Order",
@@ -29,6 +32,7 @@ const reports = {
   specializations: ["Specializations", "ID", "Specialization", "Category", "Description"],
   notifications: ["Notification activity", "ID", "Title", "Type", "Created", "Read"],
   support: ["Support requests", "ID", "Email", "Subject", "Message", "Resolved"],
+  "financial-audit": ["Financial audit", "When", "Administrator", "Action", "Target", "Reason"],
   "audit-logs": ["Admin activity", "When", "Administrator", "Action", "Record", "Reason"],
 };
 function format(label, value) {
@@ -38,24 +42,20 @@ function format(label, value) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return String(value);
 }
-function refundable(row) {
-  const [, captured, amount, status, refundId, appointment, visit, receipt, payment, method] = row;
-  return (
-    !row[10] &&
-    captured > 0 &&
-    amount > 0 &&
-    status === "NOT_REQUIRED" &&
-    !refundId &&
-    appointment &&
-    ["BOOKED", "RESCHEDULED", "EXPIRED", "CANCELLED"].includes(visit) &&
-    receipt &&
-    /^pay_[a-zA-Z0-9]+$/.test(payment) &&
-    method?.toUpperCase() === "ONLINE"
-  );
-}
 export default function AdminReport({ name, preview = false }) {
   const [page, move] = useState(0);
-  const [query, search] = useState("");
+  const { scope, initial, unresolved, status } = useAdmin();
+  const managePatients = name === "patients" && scope === "FULL";
+  const [filters, setFilters] = useState(() =>
+    preview
+      ? {}
+      : {
+          ...(initial ? { q: initial } : {}),
+          ...(unresolved ? { unresolved: "true" } : {}),
+          ...(status ? { status } : {}),
+        },
+  );
+  const [revision, reset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, notify] = useState("");
   const api = useApiService();
@@ -67,20 +67,24 @@ export default function AdminReport({ name, preview = false }) {
     client.invalidateQueries({ queryKey: ["admin"] });
     invalidateVisits(client);
   }
-  const request = useReport("/admin/reports/" + name, page);
+  const request = useReport("/admin/reports/" + name, page, filters);
   const data = request.data;
-  const rows =
-    data?.rows.filter((row) => row.join(" ").toLowerCase().includes(query.trim().toLowerCase())) || [];
+  const rows = data?.rows || [];
   const [refund, selectRefund] = useState(null);
   const showRefund = name === "payments" && !preview;
+  const [desk, openDesk] = useState(null);
+  const [selected, select] = useState([]);
+  const appointments = name === "appointments" && !preview;
+  const canBatch = appointments && scope === "FULL";
   const [patient, selectPatient] = useState(null);
   const [reason, setReason] = useState("");
   useEffect(() => {
     selectRefund(null);
     selectPatient(null);
+    select([]);
     setReason("");
     notify("");
-  }, [name, page]);
+  }, [name, page, filters]);
   async function checkPayment(receipt) {
     if (busy) return;
     setBusy(true);
@@ -165,12 +169,40 @@ export default function AdminReport({ name, preview = false }) {
       setBusy(false);
     }
   }
+  if (preview) return <Preview name={name} request={request} />;
   return (
-    <section className={panel + " min-w-0"}>
-      <Heading
-        title={preview ? (name === "payments" ? "Payment orders" : "Latest visit dates") : title}
-        request={request}
+    <section className="hd-card hd-report">
+      <Heading title={title} request={request} />
+      <ReportFilters
+        key={revision}
+        name={name}
+        initial={filters}
+        update={(next, clear) => {
+          move(0);
+          setFilters(next);
+          if (clear) reset((n) => n + 1);
+        }}
       />
+      {desk && (
+        <VisitDesk
+          ids={desk}
+          close={() => openDesk(null)}
+          done={(message) => {
+            openDesk(null);
+            select([]);
+            notify(message);
+            refreshFinances();
+          }}
+        />
+      )}
+      {canBatch && (
+        <div className="visit-batch">
+          <span>Select 2–20 visits for one doctor on one date.</span>
+          <button disabled={selected.length < 2} onClick={() => openDesk(selected)}>
+            Emergency cancellation ({selected.length})
+          </button>
+        </div>
+      )}
       {showRefund && refund && (
         <form onSubmit={issueRefund} className="bg-amber-50 border rounded-xl p-4 mb-4 space-y-3">
           <h2 className="font-bold">Refund {money(refund[2])} in full?</h2>
@@ -207,7 +239,7 @@ export default function AdminReport({ name, preview = false }) {
           </button>
         </form>
       )}
-      {name === "patients" && patient && (
+      {managePatients && patient && (
         <form onSubmit={changeAccess} className="border p-4 mb-4 rounded-xl space-y-3">
           <h2 className="font-bold">
             {actions[patient.target]} {patient[0]}?
@@ -245,17 +277,7 @@ export default function AdminReport({ name, preview = false }) {
       {message && <p role="alert">{message}</p>}
       {data && (
         <>
-          {!preview && (
-            <div className="flex gap-3 flex-wrap justify-between items-center mb-4">
-              <strong>{data.total} records</strong>
-              <input
-                className="border rounded-lg px-3 py-2"
-                placeholder="Search this page"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </div>
-          )}
+          <p className="hd-match">{data.total} records</p>
           {!rows.length ? (
             <p>No matching records</p>
           ) : (
@@ -263,24 +285,78 @@ export default function AdminReport({ name, preview = false }) {
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
+                    {canBatch && <th>Select</th>}
+                    {appointments && <th>Patient</th>}
                     {columns.map((label) => (
                       <th className="p-3" key={label}>
                         {label}
                       </th>
                     ))}
-                    {(showRefund || name === "support" || name === "patients") && <th>Action</th>}
+                    {(showRefund || appointments || name === "support" || managePatients) && (
+                      <th className="visit-sticky">Action</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.slice(0, preview ? 5 : 20).map((row, index) => (
                     <tr className="border-t" key={index}>
+                      {canBatch && (
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={"Select " + row[0]}
+                            checked={selected.includes(row[0])}
+                            disabled={!!row[10] || !["BOOKED", "RESCHEDULED"].includes(row[4])}
+                            onChange={(e) =>
+                              select(
+                                e.target.checked
+                                  ? [...selected, row[0]]
+                                  : selected.filter((id) => id !== row[0]),
+                              )
+                            }
+                          />
+                        </td>
+                      )}
+                      {appointments && (
+                        <td>
+                          {row[8] || "—"}
+                          {row[10] && <small>Approval requested</small>}
+                        </td>
+                      )}
                       {row.slice(0, columns.length).map((value, i) => (
                         <td className="px-3 py-4 break-words max-w-md" key={i}>
-                          {format(columns[i], value)}
+                          {name === "appointments" && i === 3 && row[6] ? (
+                            <>
+                              <strong>
+                                Dr. {row[6]} {row[7]}
+                              </strong>
+                              <small className="block">{value}</small>
+                            </>
+                          ) : columns[i].includes("tatus") && value ? (
+                            <Badge value={value} />
+                          ) : (
+                            format(columns[i], value)
+                          )}
                         </td>
                       ))}
+                      {appointments && (
+                        <td className="visit-sticky">
+                          <button className="visit-open" onClick={() => openDesk([row[0]])}>
+                            {row[10] ? "Review request" : "Manage"} ⋯
+                          </button>
+                        </td>
+                      )}
                       {showRefund && (
-                        <td>
+                        <td className="visit-sticky">
+                          {row[5] && (
+                            <button
+                              className="visit-open"
+                              disabled={busy || !!refund}
+                              onClick={() => openDesk([row[5]])}
+                            >
+                              Details
+                            </button>
+                          )}
                           {row[10] ? (
                             <div>
                               <p>Review required · {row[10].replaceAll("_", " ")}</p>
@@ -292,7 +368,7 @@ export default function AdminReport({ name, preview = false }) {
                                 Check Razorpay
                               </button>
                             </div>
-                          ) : refundable(row) ? (
+                          ) : !refundBlock(row) ? (
                             <button
                               className={button}
                               disabled={busy || !!refund}
@@ -303,14 +379,12 @@ export default function AdminReport({ name, preview = false }) {
                             >
                               Full refund
                             </button>
-                          ) : row[3] === "FAILED" ? (
-                            "Check with Razorpay"
                           ) : (
-                            "—"
+                            <small title={refundBlock(row)}>{refundBlock(row)}</small>
                           )}
                         </td>
                       )}
-                      {name === "patients" && (
+                      {managePatients && (
                         <td>
                           {Object.hasOwn(actions, row[3])
                             ? Object.entries(actions)
@@ -344,36 +418,28 @@ export default function AdminReport({ name, preview = false }) {
               </table>
             </div>
           )}
-          {preview ? (
-            <Link className="inline-block mt-4 text-indigo-700" to={"/admin/" + name}>
-              View all {name}
-            </Link>
-          ) : (
-            (page > 0 || data.total > 20) && (
-              <div className="flex items-center justify-end gap-3 mt-4">
-                <button
-                  className={button}
-                  disabled={!page}
-                  onClick={() => {
-                    move(page - 1);
-                    search("");
-                  }}
-                >
-                  Previous
-                </button>
-                Page {page + 1}
-                <button
-                  className={button}
-                  disabled={(page + 1) * 20 >= data.total}
-                  onClick={() => {
-                    move(page + 1);
-                    search("");
-                  }}
-                >
-                  Next
-                </button>
-              </div>
-            )
+          {(page > 0 || data.total > 20) && (
+            <div className="flex items-center justify-end gap-3 mt-4">
+              <button
+                className={button}
+                disabled={!page}
+                onClick={() => {
+                  move(page - 1);
+                }}
+              >
+                Previous
+              </button>
+              Page {page + 1}
+              <button
+                className={button}
+                disabled={(page + 1) * 20 >= data.total}
+                onClick={() => {
+                  move(page + 1);
+                }}
+              >
+                Next
+              </button>
+            </div>
           )}
         </>
       )}

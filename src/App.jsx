@@ -2,9 +2,10 @@ import { AccountQueries } from "./query/client";
 import { AssistantSession } from "./assistant/AssistantSession";
 
 import "./script.css";
-import { useEffect, lazy, Suspense } from "react";
+import { loginDestination } from "./component/GlobalComponent/loginDestination";
+import { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter as Router, Routes, Route, Outlet, useNavigate, useLocation } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Outlet, useLocation } from "react-router-dom";
 import { lazyWithToasts } from "./lazyWithToasts";
 import ErrorBoundary from "./component/Common/ErrorBoudary";
 
@@ -31,7 +32,7 @@ import { useAuthWithAxios } from "./hooks/useAuthWithAxios";
 
 const Chat = lazy(() => import("./assistant/Chat"));
 const ReservedCheckout = lazy(() => import("./assistant/ReservedCheckout"));
-const CredentialReviews = lazy(() => import("./component/AdminComponent/CredentialReviews"));
+const VerificationDesk = lazy(() => import("./component/AdminComponent/VerificationDesk"));
 const BroadcastPanel = lazy(() => import("./component/AdminComponent/BroadcastPanel"));
 const Specializations = lazy(() => import("./component/AdminComponent/Specializations"));
 const AboutUs = lazy(() => import("./component/UserComponent/AboutUs"));
@@ -61,23 +62,16 @@ const AdminLayout = lazy(() => import("./component/AdminComponent/AdminLayout"))
 const AdminDashboard = lazy(() => import("./component/AdminComponent/AdminDashboard"));
 const AdminReport = lazy(() => import("./component/AdminComponent/AdminReport"));
 const AdminSettings = lazy(() => import("./component/AdminComponent/AdminSettings"));
-const DoctorVerification = lazy(() => import("./component/AdminComponent/DoctorVerification"));
 
 const AppLayout = () => {
-  const navigate = useNavigate();
+
   const { isAuthenticated, user } = useAuth();
   const { pathname, state } = useLocation();
 
-  useEffect(() => {
-    // Fix: Add leading slashes to pathname comparisons
-    const authRoutes = ["/auth/login", "/auth/signup", "/forget"];
-    const isAuthRoute = authRoutes.includes(pathname);
-
-    // Only redirect if user is authenticated AND currently on an auth route
-    if (isAuthenticated && isAuthRoute) {
-      navigate(state?.from?.pathname || "/", { replace: true });
-    }
-  }, [pathname, isAuthenticated, navigate, state]); // Add navigate to dependencies
+  // Login and restored sessions use the same redirect after auth state commits.
+  if (isAuthenticated && /^\/(auth\/(login|signup)|forget)\/?$/i.test(pathname)) {
+    return <Navigate replace to={loginDestination(user, state?.from?.pathname)} />;
+  }
 
   return (
     <div
@@ -170,10 +164,7 @@ const AppContent = () => {
                   <Route
                     path="doctor-verification"
                     element={
-                      <>
-                        <CredentialReviews />
-                        <DoctorVerification />
-                      </>
+                      <VerificationDesk/>
                     }
                   />
                   <Route path="doctors" element={<BulkPatientOnboarding />} />
@@ -195,6 +186,7 @@ const AppContent = () => {
                     }
                   />
                   <Route path="support" element={<AdminReport key="support" name="support" />} />
+                  <Route path="financial-audit" element={<AdminReport key="financial-audit" name="financial-audit" />} />
                   <Route path="audit-logs" element={<AdminReport key="audit-logs" name="audit-logs" />} />
                   <Route path="settings" element={<AdminSettings />} />
                 </Route>

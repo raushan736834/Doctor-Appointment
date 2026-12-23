@@ -1,10 +1,11 @@
+import { sessionRoles } from "./loginDestination";
 import axiosInstance from '../../config/axiosConfig';
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 
 const AuthContext = createContext();
 
 function publicSession({accessToken,refreshToken,...profile}){
-  return profile;
+  return {...profile,roles:sessionRoles(profile.roles)};
 }
 
 const authReducer = (state, action) => {
@@ -77,13 +78,17 @@ const initialState = {
 
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
+  const restoring = React.useRef(null);
   // Initialize auth state by checking for existing session
   useEffect(() => {
+    const controller = new AbortController();
+    restoring.current = controller;
     const initializeAuth = async () => {
       try {
         dispatch({ type: 'SET_LOADING', payload: true });
   
-        const response = await axiosInstance.get('/auth/me', { withCredentials: true });
+        const response = await axiosInstance.get('/auth/me', { withCredentials: true, signal:controller.signal });
+        if (controller.signal.aborted) return;
         const { data } = response?.data;
           
         if (data?.accessToken) {
@@ -98,20 +103,23 @@ export const AuthProvider = ({ children }) => {
           dispatch({ type: 'SET_LOADING', payload: false });
         }
       } catch (error) {
+        if (controller.signal.aborted) return;
         dispatch({ type: 'SET_LOADING', payload: false });
       }
     };
   
     initializeAuth();
+    return () => controller.abort();
   }, []);
   
 
-  const login = async (email, password) => {
+  const login = async (email, password,adminCode) => {
+    restoring.current?.abort();
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
       dispatch({ type: 'CLEAR_ERROR' });
 
-      const response = await axiosInstance.post('/auth/login', { email, password }, { withCredentials: true });
+      const response = await axiosInstance.post('/auth/login', { email, password,...(adminCode?{adminCode}:{}) }, { withCredentials: true });
       
       const { data } = response?.data;
       if (data?.accessToken) {

@@ -1,9 +1,9 @@
-import { useRef, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { useAuth } from "../GlobalComponent/AuthProvider";
 import logo from "../../assets/img/appointDoctor.jpg";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useToast } from "@chakra-ui/react";
 import {
   Eye,
@@ -15,16 +15,14 @@ import {
   CheckCircle,
   Loader2,
 } from "lucide-react";
-import { ROLES } from "./../../constants/slots";
+
 
 
 const Login = () => {
   const { login } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
   const errRef = useRef();
   const toast = useToast();
+  const [challenge,setChallenge]=useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -38,64 +36,18 @@ const Login = () => {
   const handleLogin = async (values, { setSubmitting, setErrors }) => {
     setIsLoading(true);
     try {
-      const { success, data } = await login(values.email, values.password);
+      const { success, data,error } = await login(values.email, values.password,values.adminCode);
+      if(error==="ADMIN_CODE_REQUIRED"){
+        setChallenge(true);
+        return;
+      }
       if (!success) {
-        throw new Error(data?.error || 'Login failed');
+        throw new Error(error || data?.error || 'Login failed');
       }
 
-      const roles = Array.isArray(data?.roles)
-        ? data.roles
-        : (data?.roles || '')
-            .split(',')
-            .map(r => r.trim())
-            .filter(Boolean);
-
-      const fullname = data?.fullname || data?.user?.fullname || '';
-      const accountStatus = data?.accountStatus || data?.user?.accountStatus;
-
-      if (roles.includes("ADMIN")) {
-        navigate("/admin/dashboard", {replace:true});
-      } else if (roles.includes(ROLES.doctor) && accountStatus === "COMPLETE") {
-        toast({
-          position: "top-right",
-          title: "Login successful!",
-          description: `Welcome back, Doctor. ${fullname}`,
-          status: "success",
-          duration: 1000,
-          isClosable: true,
-          containerStyle: { marginTop: 20, marginRight: 5 },
-        });
-        navigate("/doctor/dashboard", { replace: true });
-      } else if(roles.includes(ROLES.doctor) && ["PENDING","REJECTED"].includes(accountStatus)){
-        toast({
-          position: "top-right",
-          title: "Login successful!",
-          description: `Welcome back, Doctor. ${fullname}`,
-          status: "warning",
-          duration: 1000,
-          isClosable: true,
-          containerStyle: { marginTop: 20, marginRight: 5 },
-        });
-        
-        navigate("/doctor/afterReview",{state: {doctor: data}}, { replace: true });
-      }
-      else if (roles.includes(ROLES.doctor)) {
-        navigate("/doctor/doctorOnboarding")
-      } else {
-        toast({
-          position: "top-right",
-          title: "Login successful!",
-          // description: `Welcome back, ${fullname || email}!`,
-          status: "success",
-          duration: 1000,
-          isClosable: true,
-          containerStyle: { marginTop: 20, marginRight: 5 },
-        });
-        if (from.includes("ROLE_DOCTOR")) {
-          navigate("/");
-        } else {
-          navigate(from, { replace: true });
-        }
+      // AppLayout routes the authenticated session, including restored sessions.
+      if (!data.roles?.includes("ADMIN")) {
+        toast({ position:"top-right", title:"Login successful!", status:"success", duration:1000 });
       }
     } catch (err) {
       const backendMessage =
@@ -150,7 +102,7 @@ const Login = () => {
             </div>
 
             <Formik
-              initialValues={{ email: "", password: "", server: "" }}
+              initialValues={{ adminCode:"",email: "", password: "", server: "" }}
               validationSchema={validationSchema}
               onSubmit={handleLogin}
             >
@@ -265,6 +217,10 @@ const Login = () => {
                     />
                   </div>
 
+                  {challenge&&<label className="block rounded-xl bg-teal-50 text-teal-900 p-4 font-semibold">Authenticator code
+                    <Field name="adminCode" autoComplete="one-time-code" inputMode="numeric" required autoFocus pattern="[0-9]{6}" maxLength={6} className="block w-full tracking-widest rounded-lg p-3 mt-2 border" placeholder="000000"/>
+                    <small className="font-normal">Enter the six digits from your administrator authenticator app.</small>
+                  </label>}
                   {/* Forgot Password */}
                   <div className="flex justify-end">
                     <Link

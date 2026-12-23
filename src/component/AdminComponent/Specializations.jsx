@@ -1,3 +1,4 @@
+import { useAdmin } from "./AdminAccess";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
@@ -13,12 +14,13 @@ const labels = {
 const button = "rounded-lg border px-4 py-2 font-medium disabled:opacity-40";
 export default function Specializations() {
   const api = useApiService();
+  const [term, setTerm] = useState(useAdmin().initial);
   const [page, move] = useState(0);
   const client = useQueryClient();
   const catalog = useQuery({
-    queryKey: ["admin", "catalog", page],
+    queryKey: ["admin", "catalog", page, term],
     queryFn: async () => {
-      const result = await api.get(root, { page });
+      const result = await api.get(root, { page, ...(term.trim() ? { q: term.trim() } : {}) });
       if (result?.success === false || !Array.isArray(result?.data?.content))
         throw new Error("Invalid catalog");
       return result.data;
@@ -72,6 +74,14 @@ export default function Specializations() {
     <section className="max-w-5xl mx-auto space-y-5">
       <div className="flex flex-wrap gap-3 items-center">
         <h1 className="mr-auto text-2xl font-bold">Specializations</h1>
+        <input
+          placeholder="Search specializations"
+          value={term}
+          onChange={(e) => {
+            setTerm(e.target.value);
+            move(0);
+          }}
+        />
         <button className={button} disabled={busy} onClick={() => catalog.refetch()}>
           Refresh
         </button>

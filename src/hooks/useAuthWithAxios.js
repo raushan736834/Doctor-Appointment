@@ -1,6 +1,6 @@
 import { useAuth } from '../component/GlobalComponent/AuthProvider';
 import axiosInstance, { setAuthFunctions } from '../config/axiosConfig';
-import { useEffect, useCallback, useMemo } from 'react';
+import { useLayoutEffect, useCallback, useMemo } from 'react';
 
 /**
  * Enhanced auth hook that integrates with axios interceptors
@@ -9,7 +9,7 @@ import { useEffect, useCallback, useMemo } from 'react';
 export const useAuthWithAxios = () => {
   const auth = useAuth();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Set auth functions for axios interceptors
     setAuthFunctions({
       getAccessToken: () => auth.accessToken,

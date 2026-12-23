@@ -29,6 +29,13 @@ export default function AdminSettings() {
     <form className={panel + " max-w-lg space-y-4"} onSubmit={submit}>
       <h1 className="text-xl font-bold">Administrator settings</h1>
       <p>{user?.email}</p>
+      <div className="rounded-xl bg-teal-50 p-4 text-teal-900">
+        <strong>Two-factor authentication required</strong>
+        <p className="mt-1 text-sm">
+          Use your authenticator app at sign-in. If you change devices, ask your administrator to replace the
+          enrolled key and revoke previous sessions.
+        </p>
+      </div>
       {Object.entries({
         oldPassword: "Current password",
         newPassword: "New password",

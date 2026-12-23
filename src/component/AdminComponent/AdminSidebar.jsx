@@ -1,126 +1,89 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 import {
-  LayoutDashboard,
-  UserCheck,
+  LayoutGrid,
+  ShieldCheck,
   Stethoscope,
   Users,
   CalendarDays,
-  CreditCard,
+  Wallet,
   Tags,
   Bell,
-  MessageSquare,
-  ClipboardList,
+  Headphones,
+  ScrollText,
   Settings,
   LogOut,
-  Activity,
+  Upload,
+  X,
 } from "lucide-react";
 
-const navItems = [
-  { label: "Dashboard", path: "/admin/dashboard", icon: LayoutDashboard },
-  {
-    label: "Doctor Verification",
-    path: "/admin/doctor-verification",
-    icon: UserCheck,
-  },
-  { label: "Doctor directory", path: "/admin/directory", icon: Users },
-  { label: "Import doctors", path: "/admin/doctors", icon: Stethoscope },
-  { label: "Patients", path: "/admin/patients", icon: Users },
-  { label: "Appointments", path: "/admin/appointments", icon: CalendarDays },
-  {
-    label: "Payments & Refunds",
-    path: "/admin/payments",
-    icon: CreditCard,
-  },
-  { label: "Specializations", path: "/admin/specializations", icon: Tags },
-  { label: "Notifications", path: "/admin/notifications", icon: Bell },
-  {
-    label: "Support & Complaints",
-    path: "/admin/support",
-    icon: MessageSquare,
-
-  },
-  { label: "Audit Logs", path: "/admin/audit-logs", icon: ClipboardList },
-  { label: "Settings", path: "/admin/settings", icon: Settings },
+export const sections = [
+  [
+    "Workspace",
+    [
+      ["dashboard", "Overview", LayoutGrid, "ALL"],
+      ["appointments", "Appointments", CalendarDays, "SUPPORT"],
+      ["patients", "Patients", Users, "SUPPORT"],
+      ["payments", "Payments & refunds", Wallet, "FINANCE"],
+    ],
+  ],
+  [
+    "Doctors",
+    [
+      ["directory", "Doctor directory", Stethoscope, "SUPPORT"],
+      ["doctor-verification", "Verification", ShieldCheck],
+      ["specializations", "Specializations", Tags],
+      ["doctors", "Import doctors", Upload],
+    ],
+  ],
+  [
+    "Operations",
+    [
+      ["notifications", "Notifications", Bell],
+      ["support", "Support inbox", Headphones, "SUPPORT"],
+      ["financial-audit", "Financial audit", ScrollText, "FINANCE"],
+      ["audit-logs", "Audit logs", ScrollText],
+      ["settings", "Settings", Settings, "ALL"],
+    ],
+  ],
 ];
-
-const AdminSidebar = ({ user, onLogoutClick }) => {
+export const pages = sections.flatMap((s) => s[1]);
+export const permitted = (scope, row) => row && (scope === "FULL" || row[3] === "ALL" || row[3] === scope);
+export default function AdminSidebar({ scope, close, logout }) {
   return (
-    <div className="flex flex-col h-full bg-[#0f172a] text-white">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-white/10">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg">
-          <Activity size={18} className="text-white" />
-        </div>
-        <div>
-          <p className="text-base font-bold tracking-tight text-white">
-            HeyDoctor
-          </p>
-          <p className="text-[10px] text-slate-400 font-medium tracking-widest uppercase">
-            Admin Panel
-          </p>
-        </div>
+    <>
+      <div className="hd-brand">
+        <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="38" height="38" rx="12" fill="#0b8775" />
+          <path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8Z" fill="white" />
+          <path d="M8 20h8l2-4 4 8 2-4h8" stroke="#0b8775" strokeWidth="1.9" strokeLinejoin="round" />
+        </svg>
+        HeyDoctor
+        <button className="hd-mobile" onClick={close} aria-label="Close sidebar">
+          <X />
+        </button>
       </div>
-
-      {/* Nav */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5 scrollbar-hide">
-        {navItems.map(({ label, path, icon: Icon, badge }) => (
-          <NavLink
-            key={path}
-            to={path}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group relative
-              ${
-                isActive
-                  ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-900/40"
-                  : "text-slate-400 hover:bg-white/5 hover:text-white"
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  size={17}
-                  className={
-                    isActive
-                      ? "text-white"
-                      : "text-slate-400 group-hover:text-white transition-colors"
-                  }
-                />
-                <span className="flex-1">{label}</span>
-                {badge && (
-                  <span className="min-w-[20px] h-5 px-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                    {badge}
-                  </span>
-                )}
-              </>
-            )}
-          </NavLink>
-        ))}
+      <nav aria-label="Admin navigation">
+        {sections.map(([label, items]) => {
+          const visible = items.filter((row) => permitted(scope, row));
+          return (
+            visible.length > 0 && (
+              <div key={label}>
+                <h3>{label}</h3>
+                {visible.map(([key, title, Icon]) => (
+                  <NavLink key={key} to={"/admin/" + key} onClick={close}>
+                    <Icon size={18} />
+                    {title}
+                  </NavLink>
+                ))}
+              </div>
+            )
+          );
+        })}
       </nav>
-
-      {/* User */}
-      <div className="px-3 py-4 border-t border-white/10">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shadow-md flex-shrink-0">
-            {(user?.fullname || user?.email || "A")[0].toUpperCase()}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-white truncate">
-              {user?.fullname || user?.email}
-            </p>
-            <p className="text-[11px] text-slate-400 truncate">Administrator</p>
-          </div>
-          <button
-            onClick={onLogoutClick}
-            className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-all"
-            title="Logout"
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
-      </div>
-    </div>
+      <button className="hd-exit" onClick={logout}>
+        <LogOut size={18} />
+        Sign out
+      </button>
+    </>
   );
-};
-
-export default AdminSidebar;
+}

@@ -1,3 +1,4 @@
+import { experience } from "./experience";
 import { Calendar, Stethoscope, MapPin, Star } from "lucide-react";
 import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 
@@ -51,7 +52,7 @@ export default function BookingHistory({
                     <span>{appointment?.specialization}</span>
                   </div>
                   <div className="flex items-center space-x-1 mt-1">
-                    <span className="text-xs text-gray-500">{appointment?.yearOfExp}+ years experience</span>
+                    <span className="text-xs text-gray-500">Experience · {experience(appointment?.yearOfExp)}</span>
                   </div>
                 </div>
               </div>

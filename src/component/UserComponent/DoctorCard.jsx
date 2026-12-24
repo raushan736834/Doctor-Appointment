@@ -1,3 +1,4 @@
+import { experience } from "./experience";
 import React, { useState, useMemo } from "react";
 import { 
   MapPin, 
@@ -30,7 +31,7 @@ const DoctorCard = ({
     doctorName = doctor?.firstName + " "+ doctor?.lastName || "Doctor Name",
     specialization = doctor?.professional?.specialization || "General Practice",
     consultationFees = doctor?.professional?.consultationFees || 0,
-    experienceYears = doctor?.professional?.yearOfExp || 0,
+    experienceYears = doctor?.professional?.yearOfExp,
     clinicName = doctor?.clinicInfos?.clinicName || "",
     city = doctor?.clinicInfos?.clinicCity || "",
     state = doctor?.clinicInfos?.clinicState || "",
@@ -130,7 +131,7 @@ const DoctorCard = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
               <div className="flex items-center justify-center sm:justify-start gap-2 text-gray-600">
                 <Stethoscope className="w-4 h-4 text-blue-500" />
-                <span>{experienceYears} years experience</span>
+                <span>Experience · {experience(experienceYears)}</span>
               </div>
               
               {clinicName && (

@@ -1,3 +1,4 @@
+import { practiceToday, validStart } from "../practiceDate";
 import React, { useState } from 'react';
 import { Plus, X, Briefcase, Award, Building, Clock, Stethoscope, Check, Star, Shield, GraduationCap } from 'lucide-react';
 import { useApiService } from "../../../hooks/useAuthWithAxios";
@@ -13,7 +14,7 @@ const languageKnown = [
 
 const ProfessionalInfoSchema = Yup.object({
   medicalLicenseNumber: Yup.string().trim().required('Medical license number is required'),
-  yearOfExp: Yup.string().required('Please select years of experience'),
+  practiceStartDate: Yup.string().required("Enter your practice start date").test("start", "Enter a valid date through today", validStart),
   specialization: Yup.string().required('Please select your primary specialization'),
   subSpeciality: Yup.string().nullable(),
   consultationFees: Yup.number()
@@ -80,7 +81,7 @@ const ProfessionalInfoStep = ({ updateData, data: initialPropsData, onSubmit }) 
           initialValues={{
             // Prefer fetched state if present; otherwise fall back to props data
             medicalLicenseNumber: (data.medicalLicenseNumber ?? (initialPropsData?.medicalLicenseNumber)) || '',
-            yearOfExp: (data.yearOfExp ?? (initialPropsData?.yearOfExp)) || '',
+            practiceStartDate: (data.practiceStartDate ?? (initialPropsData?.practiceStartDate)) ?? '',
             specialization: (data.specialization ?? (initialPropsData?.specialization)) || '',
             subSpeciality: (data.subSpeciality ?? (initialPropsData?.subSpeciality)) || '',
             consultationFees: (data.consultationFees ?? (initialPropsData?.consultationFees)) || '',
@@ -143,50 +144,41 @@ const ProfessionalInfoStep = ({ updateData, data: initialPropsData, onSubmit }) 
                     )}
                   </div>
                   
-                  {/* Years of Experience */}
+                  {/* Practice start date */}
                   <div className="space-y-2">
                     <label className="flex items-center text-sm font-semibold text-slate-700 mb-2 sm:mb-3">
                       <Clock className="w-4 h-4 mr-2 text-orange-500" />
-                      Years of Experience *
+                      Practice start date *
                     </label>
                     <div className="relative">
-                      <Field name="yearOfExp">
+                      <Field name="practiceStartDate">
                         {({ field, form }) => (
-                          <select
+                          <input type="date" aria-label="Practice start date" max={practiceToday()}
                             {...field}
-                            value={field.value || ''}
+                            value={field.value ?? ''}
                             onChange={(e) => {
-                              form.setFieldValue('yearOfExp', e.target.value);
-                              handleInputChange('yearOfExp', e.target.value);
+                              form.setFieldValue('practiceStartDate', e.target.value);
+                              handleInputChange('practiceStartDate', e.target.value);
                             }}
-                            onFocus={() => setFocusedField('yearOfExp')}
+                            onFocus={() => setFocusedField('practiceStartDate')}
                             onBlur={(e) => { field.onBlur(e); setFocusedField(null); }}
                             className={`w-full px-4 py-3 sm:px-6 sm:py-4 border-2 rounded-xl sm:rounded-2xl transition-all duration-300 bg-white/50 backdrop-blur-sm appearance-none text-base ${
-                              focusedField === 'yearOfExp' 
+                              focusedField === 'practiceStartDate' 
                                 ? 'border-orange-400 ring-2 sm:ring-4 ring-orange-100 shadow-lg transform scale-[1.02] sm:scale-105' 
-                                : isNonEmpty(values.yearOfExp)
+                                : isNonEmpty(values.practiceStartDate)
                                 ? 'border-green-300 shadow-md'
                                 : 'border-slate-200 hover:border-slate-300'
                             }`}
-                            required
-                          >
-                            <option value="">Select years</option>
-                            <option value="0-1">Less than 1 year</option>
-                            <option value="1-2">1-2 years</option>
-                            <option value="3-5">3-5 years</option>
-                            <option value="6-10">6-10 years</option>
-                            <option value="11-15">11-15 years</option>
-                            <option value="16-20">16-20 years</option>
-                            <option value="20+">20+ years</option>
-                          </select>
+                            required />
+
                         )}
                       </Field>
-                      {isNonEmpty(values.yearOfExp) && (
+                      {validStart(values.practiceStartDate) && (
                         <Check className="absolute right-3 sm:right-4 top-1/2 transform -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-green-500" />
                       )}
                     </div>
-                    {touched.yearOfExp && (
-                      <ErrorMessage name="yearOfExp" render={(msg) => (
+                    {touched.practiceStartDate && (
+                      <ErrorMessage name="practiceStartDate" render={(msg) => (
                         <div className="text-red-600 text-xs mt-1">{msg}</div>
                       )} />
                     )}

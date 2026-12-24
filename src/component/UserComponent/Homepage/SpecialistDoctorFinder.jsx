@@ -1,3 +1,4 @@
+import { experience } from "../experience";
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   ArrowRight,
@@ -73,7 +74,7 @@ const DoctorCard = ({ doctor, index, visible }) => {
     doctor?.profesional?.specialization ||
     "Specialist";
   const yearOfExp =
-    doctor?.professional?.yearOfExp || doctor?.profesional?.yearOfExp || 0;
+    doctor?.professional?.yearOfExp || doctor?.profesional?.yearOfExp;
   const name = `${doctor?.firstName ?? ""} ${doctor?.lastName ?? ""}`.trim();
   const clinic = [
     doctor?.clinicInfos?.clinicName,
@@ -118,7 +119,7 @@ const DoctorCard = ({ doctor, index, visible }) => {
         <div className="sdf-meta-row">
           <div className="sdf-exp-badge">
             <Clock size={12} />
-            <span>{yearOfExp} {yearOfExp === 1 ? "yr" : "yrs"} exp</span>
+            <span>{experience(yearOfExp)}</span>
           </div>
           {clinic && (
             <div className="sdf-location">

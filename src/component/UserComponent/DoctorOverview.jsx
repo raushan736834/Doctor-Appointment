@@ -1,3 +1,4 @@
+import { experience } from "./experience";
 import { MapPin, Star, Award, Stethoscope, Building2, CheckCircle, MessageCircle } from "lucide-react";
 import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 
@@ -74,7 +75,7 @@ export default function DoctorOverview({
         <div className="dp-meta-row">
           <div className="dp-meta-item">
             <Award className="w-5 h-5 dp-meta-icon" />
-            <span>{doctor?.professional?.yearOfExp || 0} years experience</span>
+            <span>Experience · {experience(doctor?.professional?.yearOfExp)}</span>
           </div>
           {doctor?.clinicInfos?.clinicName && (
             <div className="dp-meta-item">

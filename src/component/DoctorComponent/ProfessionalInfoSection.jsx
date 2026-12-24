@@ -1,3 +1,4 @@
+import { practiceToday, validStart } from "./practiceDate";
 import useSpecializations from "../../hooks/useSpecializations";
 import { IndianRupee, Save, Briefcase } from "lucide-react";
 import { Formik, Field, Form, ErrorMessage } from "formik";
@@ -12,7 +13,7 @@ const ProfessionalInfoSection = ({ fetchData, save }) => {
       enableReinitialize={true}
       initialValues={{
         medicalLicenseNumber: fetchData?.professionalInfo?.medicalLicenseNumber || "",
-        yearOfExp: fetchData?.professionalInfo?.yearOfExp || "",
+        practiceStartDate: fetchData?.professionalInfo?.practiceStartDate ?? "",
         specialization: fetchData?.professionalInfo?.specialization || "",
         subSpeciality: fetchData?.professionalInfo?.subSpeciality || "",
         consultationFees: fetchData?.professionalInfo?.consultationFees || "",
@@ -21,7 +22,7 @@ const ProfessionalInfoSection = ({ fetchData, save }) => {
         languageKnown: fetchData?.professionalInfo?.languageKnown || "",
       }}
       validationSchema={Yup.object({
-        yearOfExp: Yup.string().required("Required"),
+        practiceStartDate: Yup.string().required("Enter your practice start date").test("start", "Enter a valid date through today", validStart),
         specialization: Yup.string().required("Required"),
         consultationFees: Yup.number()
           .required("Required")
@@ -76,28 +77,11 @@ const ProfessionalInfoSection = ({ fetchData, save }) => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Years of Experience</label>
-                  <Field
-                    as="select"
-                    name="yearOfExp"
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="">Select experience</option>
-                    {fetchData.professionalInfo?.yearOfExp &&
-                      !["0-1", "1-2", "2-5", "5-10", "10+"].includes(
-                        fetchData.professionalInfo.yearOfExp,
-                      ) && (
-                        <option value={fetchData.professionalInfo.yearOfExp}>
-                          {fetchData.professionalInfo.yearOfExp}
-                        </option>
-                      )}
-                    <option value="0-1">0-1 years</option>
-                    <option value="1-2">1-2 years</option>
-                    <option value="2-5">2-5 years</option>
-                    <option value="5-10">5-10 years</option>
-                    <option value="10+">10+ years</option>
-                  </Field>
-                  <ErrorMessage name="yearOfExp" component="div" className="text-red-500 text-xs mt-1" />
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Practice start date</label>
+                  <Field name="practiceStartDate" type="date" aria-label="Practice start date" max={practiceToday()}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
+                  <small>Experience updates automatically on your practice anniversary.</small>
+                  <ErrorMessage name="practiceStartDate" component="div" className="text-red-500 text-xs mt-1" />
                 </div>
 
                 <div>

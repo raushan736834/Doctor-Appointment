@@ -1,3 +1,4 @@
+import { experience } from "./experience";
 import { UserCircle } from "lucide-react";
 
 export default function DoctorAbout({
@@ -47,7 +48,7 @@ export default function DoctorAbout({
       <div className="dp-quick-stats">
         <div className="dp-stat-card">
           <div className="dp-stat-val">
-            {doctor?.professional?.yearOfExp || 5}-{parseInt(doctor?.professional?.yearOfExp || 5) + 5} Years
+            {experience(doctor?.professional?.yearOfExp)}
           </div>
           <div className="dp-stat-label">Experience</div>
         </div>

@@ -60,10 +60,7 @@ const DoctorProfile = ({ reviewsData = null }) => {
     const lastName = doctor?.lastName || "";
     const fullName = (firstName + " " + lastName).trim() || "Doctor";
     const specialization = doctor?.professional?.specialization || "General Practice";
-    const experience = doctor?.professional?.yearOfExp || 0;
-    return `Dr. ${fullName} is an experienced ${specialization} practitioner with ${experience} years of 
-    dedicated service. Specializing in comprehensive healthcare, the doctor provides personalized care focusing on evidence-based treatments 
-    and patient-centered approaches for optimal health outcomes.`;
+    return `Dr. ${fullName} specializes in ${specialization}.`;
   };
 
   // Helper function to format location

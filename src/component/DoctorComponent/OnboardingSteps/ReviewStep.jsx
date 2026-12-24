@@ -463,7 +463,7 @@ const ReviewStep = ({ doctorData, updateData, onNavigateToStep, onValidationChan
                 <InfoRow label="Bio" value={doctorData.professionalInfo?.bio || 'Not provided'} accent="purple" />
               </div>
               <div className="space-y-1">
-                <InfoRow label="Years of Experience" value={doctorData.professionalInfo?.yearOfExp || 'Not provided'} accent="purple" />
+                <InfoRow label="Practice start date" value={doctorData.professionalInfo?.practiceStartDate || 'Not provided'} accent="purple" />
                 <InfoRow label="Current Hospital" value={doctorData.professionalInfo?.currentHospital || 'Not provided'} accent="purple" />
                 <InfoRow label="Consultation Fees" value={`₹ ${doctorData.professionalInfo?.consultationFees || 'Not provided'}`} accent="purple" />
                 <InfoRow label="Languages Known" value={`${doctorData.professionalInfo?.languageKnown || 'Not provided'}`} accent="purple" />

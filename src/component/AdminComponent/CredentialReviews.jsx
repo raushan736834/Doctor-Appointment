@@ -5,7 +5,7 @@ function Credentials({json}){
   const info=JSON.parse(json);
   if(info.education)return <ul>{info.education.map((degree,i)=>
     <li key={i}>{degree.degreeName} · {degree.schoolName} · {degree.completionYear}</li>)}{!info.education.length&&<li>None</li>}</ul>;
-  return <dl>{Object.entries({specialization:"Specialization",subSpeciality:"Subspecialty",yearOfExp:"Experience",medicalCouncil:"Medical council"})
+  return <dl>{Object.entries({specialization:"Specialization",subSpeciality:"Subspecialty",practiceStartDate:"Practice start date",yearOfExp:"Legacy experience",medicalCouncil:"Medical council"})
     .map(([key,label])=><div key={key}><dt className="font-medium">{label}</dt><dd>{info[key]||"—"}</dd></div>)}</dl>;
 }
 

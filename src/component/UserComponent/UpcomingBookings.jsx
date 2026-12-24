@@ -1,3 +1,4 @@
+import { experience } from "./experience";
 import { Calendar, Stethoscope, X, Edit3, MapPin, Star } from "lucide-react";
 import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 
@@ -55,7 +56,7 @@ export default function UpcomingBookings({
                   <div className="flex items-center space-x-1 mt-1">
                     <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
                     <span className="text-sm font-medium text-gray-700">4.2</span>
-                    <span className="text-xs text-gray-500">({appointment?.yearOfExp}+ years)</span>
+                    <span className="text-xs text-gray-500">({experience(appointment?.yearOfExp)})</span>
                   </div>
                 </div>
               </div>

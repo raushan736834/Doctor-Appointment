@@ -21,6 +21,14 @@ const BookedAppointments = () => {
   const toast = useToast();
   const api = useApiService();
   const navigate = useNavigate();
+  const tickets=useQuery({
+    queryKey:["bookings","queue",email],
+    enabled:!!email,
+    queryFn:async ({signal})=>(await api.get("/appointment/user/queue",{},{signal})).data,
+    refetchInterval:5000,
+    staleTime:0,
+    gcTime:0
+  });
   const [isLoading, setIsLoading] = useState(false);
 
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -210,6 +218,14 @@ const BookedAppointments = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100">
+      {tickets.data?.length>0&&<section aria-live="polite" className="mx-auto max-w-7xl px-5 pt-5">
+        {tickets.data.map(t=><div key={t.id} className="mb-2 rounded-2xl bg-teal-900 p-5 text-white">
+          <strong>Today · {t.time.slice(0,5)} {t.token?" · Token "+String(t.token).padStart(2,"0"):""}</strong>
+          <p>{t.phase==="CALLED"&&!t.paused?"Your turn. Please proceed to the consultation room.":t.phase.replaceAll("_"," ").toLowerCase()}
+          {t.paused&&!["COMPLETED","NO_SHOW","IN_CONSULTATION"].includes(t.phase)?" · Queue paused":""}</p>
+          {tickets.isError&&<small>Updates interrupted. Showing last known status.</small>}
+        </div>)}
+      </section>}
       {/* Header */}
       <div className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10"></div>

@@ -7,7 +7,7 @@ export default function DoctorDashboardStats({ board, filter, select }) {
   const all = board.visits;
   const cards = [
     ["All", "Appointments", all.length, CalendarCheck, "total"],
-    ["Waiting", "Waiting", all.filter((v) => state(v) === "Waiting").length, Hourglass, "arrivals"],
+    ["Waiting", "Waiting", all.filter((v) => ["Waiting","Checked in"].includes(state(v))).length, Hourglass, "arrivals"],
     ["Completed", "Completed", all.filter((v) => state(v) === "Completed").length, CheckCheck, "completed"],
     ["Cancelled", "Cancelled", all.filter((v) => state(v) === "Cancelled").length, CalendarX, "cancelled"],
   ];

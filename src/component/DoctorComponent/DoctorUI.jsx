@@ -62,6 +62,8 @@ export function state(v) {
         v.status
       ] || v.status
     );
+  const label={CHECKED_IN:"Checked in",CALLED:"Called",SKIPPED:"Skipped",NO_SHOW:"No-show"}[v.phase];
+  if(label&&!v.pending)return label;
   return v.pending
     ? "Under review"
     : v.started

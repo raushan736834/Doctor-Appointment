@@ -14,6 +14,7 @@ import {
   FileText,
 } from "lucide-react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
+import LiveQueue from "./LiveQueue";
 import ClinicView from "./ClinicView";
 import Stats, { Trends, Earnings } from "./DoctorDashboardStats";
 import { Initials, Badge, time, dateLabel, state, active, shift } from "./DoctorUI";
@@ -266,7 +267,7 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
     queryKey: ["doctorSchedule", "workspace", viewDate, days],
     queryFn: async ({ signal }) =>
       (await api.get(root, { days, ...(viewDate ? { date: viewDate } : {}) }, { signal })).data,
-    refetchInterval: ["dashboard", "queue", "calendar", "availability"].includes(mode) ? 15000 : false,
+    refetchInterval: mode==="queue" ? 5000 : ["dashboard", "queue", "calendar", "availability"].includes(mode) ? 15000 : false,
     refetchOnWindowFocus: "always",
     staleTime: 0,
   });
@@ -300,12 +301,12 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
     home = mode === "dashboard",
     hour = +board.now.slice(0, 2);
   const queue = visits
-    .filter((v) => active(v) && !v.pending && v.arrival)
-    .sort((a, b) => Number(!!b.started) - Number(!!a.started) || a.arrival - b.arrival);
+    .filter((v) => active(v) && !v.pending && v.arrival && !["SKIPPED","NO_SHOW"].includes(v.phase))
+    .sort((a, b) => Number(b.phase==="CALLED") - Number(a.phase==="CALLED") || Number(!!b.started) - Number(!!a.started) || a.arrival - b.arrival);
   const next =
     queue[0] ||
     visits.find((v) => active(v) && !v.pending && (date > today || (current && v.time >= board.now)));
-  const list = mode === "queue" ? queue : visits.filter((v) => filter === "All" || state(v) === filter);
+  const list = mode === "queue" ? queue : visits.filter((v) => filter === "All" || state(v) === filter || (filter==="Waiting" && v.phase==="CHECKED_IN" && active(v) && !v.pending));
   const index = Math.max(0, Math.min(page, Math.ceil(list.length / 5) - 1));
   const dayPicker = (
     <div className="dw-day">
@@ -418,10 +419,7 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
         </>
       )}
       {mode === "queue" && (
-        <div className="dw-grid">
-          <Next v={queue[0]} board={board} open={open} />
-          {table}
-        </div>
+        <LiveQueue key={date} board={board} open={open} refresh={request.refetch}/>
       )}
       {mode === "calendar" && (
         <div className="dw-grid">

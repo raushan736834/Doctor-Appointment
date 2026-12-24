@@ -7,12 +7,17 @@ import { ArrowRight, Clock3 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 export const root = "/appointment/doctor/workspace";
-const actions = { CHECK_IN: "Check in", START: "Start consultation", COMPLETE: "Complete consultation" };
+const actions = { ENQUEUE:"Add to waiting", SKIP:"Skip temporarily", RETURN:"Return to queue", NO_SHOW_VISIT:"Mark no-show",  CHECK_IN: "Check in", START: "Start consultation", COMPLETE: "Complete consultation" };
 function command(v, board) {
   if (!active(v) || v.pending) return [];
   if (v.started) return ["COMPLETE"];
   if (v.date !== board.today) return [null, "Check-in is available on the appointment date."];
+  if(v.phase==="NO_SHOW")return [];
+  if(v.phase==="SKIPPED")return ["RETURN"];
   if (!v.arrival) return ["CHECK_IN"];
+  if(v.phase==="CHECKED_IN")return ["ENQUEUE"];
+  if(board.paused)return [null,"Resume the queue to start a consultation."];
+  if(board.visits.some(x=>x.id!==v.id&&active(x)&&!x.pending&&x.phase==="CALLED"))return [null,"Another patient has been called."];
   if (board.activeDay) return [null, "Complete the current consultation first."];
   if (v.time > board.now) return [null, "You can start at " + time(v.time) + "."];
   return ["START"];
@@ -60,7 +65,8 @@ export default function VisitPanel({ v, close, board, refresh }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [action, hint] = command(v, board);
-  async function save() {
+  async function save(override) {
+    const action=typeof override==="string"?override:command(v,board)[0];
     if (!action || busy) return;
     setBusy(true);
     try {
@@ -117,6 +123,10 @@ export default function VisitPanel({ v, close, board, refresh }) {
         ))}
       </dl>
       {v.pending && <p>Cancellation awaiting administrator approval.</p>}
+      {active(v)&&!v.pending&&v.date===board.today&&<div className="queue-options">
+        {["WAITING","CHECKED_IN","CALLED"].includes(v.phase)&&<button disabled={busy} onClick={()=>save("SKIP")}>Skip temporarily</button>}
+        {["SCHEDULED","SKIPPED","CALLED"].includes(v.phase)&&v.time<=board.now&&<button disabled={busy} onClick={()=>window.confirm("Mark this patient as a no-show?")&&save("NO_SHOW_VISIT")}>Mark no-show</button>}
+      </div>}
       {hint && <p>{hint}</p>}
       {action && (
         <div className="dw-confirm">
@@ -124,6 +134,8 @@ export default function VisitPanel({ v, close, board, refresh }) {
           <p>
             {action === "CHECK_IN"
               ? "Confirm that this patient has arrived."
+              : action === "RETURN" || action === "ENQUEUE"
+                ? "Include this patient in the waiting queue."
               : action === "START"
                 ? "This starts the visit and prevents cancellation and rescheduling."
                 : "Confirm the consultation is finished. This closes the appointment."}

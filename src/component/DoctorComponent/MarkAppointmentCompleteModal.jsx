@@ -66,10 +66,10 @@ const MarkAppointmentCompleteModal = ({
               </div>
               <div className="flex-1">
                 <p className="font-semibold text-blue-900 text-sm mb-1">
-                  Patient Notification
+                  Consultation required
                 </p>
                 <p className="text-blue-700 text-sm leading-relaxed">
-                  The patient will receive an instant notification confirming the completion of their appointment.
+                  Start the consultation in the <a className="underline" href="/doctor/queue">live queue</a> before marking this visit complete.
                 </p>
               </div>
             </div>

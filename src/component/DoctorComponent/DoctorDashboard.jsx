@@ -82,40 +82,6 @@ function Schedule({ rows, open, dates = false, empty = "No matching appointments
     </table>
   );
 }
-function Calendar({ day, pick }) {
-  const first = day.slice(0, 8) + "01",
-    offset = (new Date(first + "T12:00Z").getUTCDay() + 6) % 7;
-  const next = shift(first, 32).slice(0, 8) + "01";
-  return (
-    <section className="dw-panel">
-      <div className="dw-head">
-        <button aria-label="Previous month" onClick={() => pick(shift(first, -1).slice(0, 8) + "01")}>
-          <ChevronLeft />
-        </button>
-        <h2>{dateLabel(day, { month: "long", year: "numeric" })}</h2>
-        <button aria-label="Next month" onClick={() => pick(next)}>
-          <ChevronRight />
-        </button>
-      </div>
-      <div className="dw-calendar">
-        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => (
-          <b key={w}>{w}</b>
-        ))}
-        {Array.from({ length: 42 }, (_, i) => shift(first, i - offset)).map((d) => (
-          <button
-            key={d}
-            aria-label={dateLabel(d)}
-            aria-pressed={day === d}
-            className={d.slice(0, 7) !== day.slice(0, 7) ? "muted" : ""}
-            onClick={() => pick(d)}
-          >
-            {+d.slice(-2)}
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
 function Loading() {
   return (
     <div className="dw-loading" role="status" aria-label="Loading workspace">
@@ -268,7 +234,7 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
     queryKey: ["doctorSchedule", "workspace", viewDate, days],
     queryFn: async ({ signal }) =>
       (await api.get(root, { days, ...(viewDate ? { date: viewDate } : {}) }, { signal })).data,
-    refetchInterval: mode==="queue" ? 5000 : ["dashboard", "queue", "calendar", "availability"].includes(mode) ? 15000 : false,
+    refetchInterval: mode==="queue" ? 5000 : ["dashboard", "queue", "availability"].includes(mode) ? 15000 : false,
     refetchOnWindowFocus: "always",
     staleTime: 0,
   });
@@ -421,12 +387,6 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
       )}
       {mode === "queue" && (
         <LiveQueue key={date} board={board} open={open} refresh={request.refetch}/>
-      )}
-      {mode === "calendar" && (
-        <div className="dw-grid">
-          <Calendar day={date} pick={pick} />
-          {table}
-        </div>
       )}
       {mode === "availability" && <>
         <div className="dw-head"><h2>Clinic availability</h2>{dayPicker}</div>

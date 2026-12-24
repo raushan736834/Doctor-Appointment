@@ -1,0 +1,64 @@
+.hc-top,.hc-controls,.hc-controls label,.hc-tabs,.hc-legend,.hc-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hc-top{justify-content:space-between;gap:16px}
+.hc-top small{color:var(--sea);font-weight:750;letter-spacing:.1em;font-size:11px}
+.hc h1{font-size:clamp(21px,2vw,30px);font-weight:680;letter-spacing:-.04em}
+.hc-tabs{padding:4px;background:#e6eeee;border-radius:13px;gap:2px}
+.hc-tabs button,.hc-controls button,.hc-actions button,.hc-controls label{border-radius:10px;font-weight:650;padding:9px 14px;color:#466168}
+.hc-tabs [aria-pressed=true],.hc-actions button:first-child{background:#007769;color:white;box-shadow:0 3px 9px #075d5324}
+.hc-card{border:1px solid var(--line);background:white;border-radius:20px;overflow:hidden;box-shadow:0 10px 28px #1c514d08}
+.hc-controls{padding:20px 20px 0}
+.hc-controls button,.hc-controls label{border:1px solid var(--line);min-height:40px;background:white;display:inline-flex;align-items:center}
+.hc-controls input{background:transparent}
+.hc-controls button:hover,.hc-date:hover,.hc-more:hover{background:#ecf9f6}
+.hc-controls strong{margin-left:auto;font-size:13px}
+.hc-legend{padding:18px 20px 0;gap:10px 16px;font-size:12px;font-weight:600}
+.hc .green{--stripe:#12a36b;--tint:#e2f7ed;--text:#075937}
+.hc .blue{--stripe:#397ced;--tint:#e9f2ff;--text:#174790}
+.hc .purple{--stripe:#9461d7;--tint:#f1eafd;--text:#6235a2}
+.hc .yellow{--stripe:#e5b009;--tint:#fff6d4;--text:#715100}
+.hc .red{--stripe:#e54a5f;--tint:#ffe9ec;--text:#942738}
+.hc .grey{--stripe:#87959f;--tint:#edf1f3;--text:#465963}
+.hc .orange{--stripe:#f07c23;--tint:#fff0dd;--text:#933e0b}
+.hc-legend span:before{content:"";display:inline-block;border-radius:50%;background:var(--stripe);width:9px;height:9px;margin-right:6px}
+.hc-card>p{font-size:13px;color:var(--soft);padding:10px 20px 18px}
+.hc-scroll{overflow:auto;max-height:72vh;border-top:1px solid var(--line)}
+.hc-grid{display:grid;gap:1px;background:var(--line)}
+.hc-Week,.hc-Month{grid-template-columns:repeat(7,minmax(0,1fr));min-width:960px}
+.hc-grid section{background:white;min-width:0}
+.hc-grid .hc-out{background:#f7f9fa}
+.hc-grid section>div{display:grid;align-content:start;gap:6px;padding:8px}
+.hc-grid .hc-today{background:#f1fcf9}
+.hc-grid .hc-today .hc-date{background:#087d70;color:white}
+.hc-date{width:100%;background:#f8fbfb;padding:12px 6px;font-size:13px;font-weight:700;text-align:center}
+.hc-Week .hc-date,.hc-Day .hc-date{position:sticky;top:0;z-index:1}
+.hc-event,.hc-opening{width:100%;padding:10px;text-align:left;border-radius:9px;font-size:12px;overflow-wrap:anywhere}
+.hc-event{background:var(--tint);color:var(--text);border-left:3px solid var(--stripe)}
+.hc-event strong{display:block;font-size:14px}
+.hc-event[draggable=true]{cursor:grab}
+button.hc-event:hover{box-shadow:inset 0 0 0 1px var(--stripe)}
+.hc-opening{border:1px dashed #b9d6ce;color:#347164}
+.hc-opening.hc-over{background:#caf4e7;border-color:var(--sea)}
+.hc-grid small,.hc-more{font-size:12px;padding:5px;color:#5a7179}
+.hc-more{color:#007365;font-weight:600}
+.hc-Month section{min-height:124px}
+.hc-Month .hc-event{padding:5px 7px;font-size:11px}
+.hc-Month .hc-event strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.hc-Agenda section{display:grid;grid-template-columns:minmax(104px,17%) 1fr;align-items:start}
+.hc-Agenda .hc-event,.hc-Day .hc-event{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.hc-Agenda .hc-event span,.hc-Day .hc-event span{min-width:166px}
+.hc-actions{margin:16px 0}
+.hc-actions button:last-child{background:#ffefef;color:#ad3241}
+.hc-change h2{font-size:21px;font-weight:700}
+.hc-change label{display:block;margin:15px 0;font-weight:600}
+.hc-change :is(input[type=date],select,textarea){display:block;border:1px solid #bdd0cd;padding:12px;border-radius:10px;width:100%;margin-top:6px;background:white}
+.hc-change .hc-agree{padding:12px;border-radius:12px;background:#e8f7f4}
+.hc-agree input{accent-color:#007769}
+.hc-change .hc-actions button:first-child{background:#edf2f2;color:#30494e}
+.hc-change .hc-actions button:last-child{background:#007769;color:white}
+@media(max-width:640px){
+.hc-tabs{width:100%;flex-wrap:nowrap}.hc-tabs button{flex:1;padding:9px 4px;font-size:13px}
+.hc-controls{padding:12px 12px 0}.hc-controls button,.hc-controls label{padding:8px}
+.hc-legend{padding:12px;gap:7px 10px}.hc-card>p{padding:0 12px 12px}
+.hc-controls strong{margin-left:0}.hc-Agenda section{display:block}
+.hc-Agenda .hc-event,.hc-Day .hc-event{gap:4px}.hc-Week{min-width:1085px}
+}

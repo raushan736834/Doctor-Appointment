@@ -59,7 +59,7 @@ export function Next({ v, board, open }) {
   );
 }
 
-export default function VisitPanel({ v, close, board, refresh }) {
+export default function VisitPanel({ v, close, board, refresh, extra }) {
   const api = useApiService(),
     client = useQueryClient();
   const [busy, setBusy] = useState(false),
@@ -122,6 +122,7 @@ export default function VisitPanel({ v, close, board, refresh }) {
           </div>
         ))}
       </dl>
+      {extra?.(busy)}
       {v.pending && <p>Cancellation awaiting administrator approval.</p>}
       {active(v)&&!v.pending&&v.date===board.today&&<div className="queue-options">
         {["WAITING","CHECKED_IN","CALLED"].includes(v.phase)&&<button disabled={busy} onClick={()=>save("SKIP")}>Skip temporarily</button>}

@@ -1,0 +1,144 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useApiService } from "../../hooks/useAuthWithAxios";
+import { invalidateVisits } from "../../query/client";
+import { Modal, Initials, Badge, time, dateLabel, active } from "./DoctorUI";
+import { ArrowRight, Clock3 } from "lucide-react";
+import { Link } from "react-router-dom";
+
+export const root = "/appointment/doctor/workspace";
+const actions = { CHECK_IN: "Check in", START: "Start consultation", COMPLETE: "Complete consultation" };
+function command(v, board) {
+  if (!active(v) || v.pending) return [];
+  if (v.started) return ["COMPLETE"];
+  if (v.date !== board.today) return [null, "Check-in is available on the appointment date."];
+  if (!v.arrival) return ["CHECK_IN"];
+  if (board.activeDay) return [null, "Complete the current consultation first."];
+  if (v.time > board.now) return [null, "You can start at " + time(v.time) + "."];
+  return ["START"];
+}
+
+export function Next({ v, board, open }) {
+  const [action] = v ? command(v, board) : [];
+  return (
+    <section className="dw-next">
+      <div className="dw-head">
+        <h2>{v?.started ? "In consultation" : "Next consultation"}</h2>
+        <Clock3 size={19} />
+      </div>
+      {v ? (
+        <>
+          <div className="dw-person">
+            <Initials name={v.name} />
+            <div>
+              <strong>{v.name || "Patient"}</strong>
+              <p>
+                {time(v.time)} ·{" "}
+                {v.arrival ? "Checked in" : v.method === "ONLINE" ? "Online payment" : "Pay at clinic"}
+              </p>
+            </div>
+          </div>
+          <button onClick={() => open(v)}>
+            {actions[action] || "View appointment"} <ArrowRight size={17} />
+          </button>
+        </>
+      ) : (
+        <>
+          <p>No consultations left on this schedule.</p>
+          <Link to="/doctor/calendar">
+            Open calendar <ArrowRight size={17} />
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function VisitPanel({ v, close, board, refresh }) {
+  const api = useApiService(),
+    client = useQueryClient();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [action, hint] = command(v, board);
+  async function save() {
+    if (!action || busy) return;
+    setBusy(true);
+    try {
+      const response = await api.post(root + "/" + v.id + "/" + action, { slotId: v.slotId });
+      if (!response?.success) throw Error();
+      close();
+    } catch (e) {
+      setError(
+        e.status === 409
+          ? "The visit changed or another consultation is active. Reopen the visit to check its status."
+          : "Could not confirm this change. Refresh the schedule before trying again.",
+      );
+      setBusy(false);
+    } finally {
+      invalidateVisits(client);
+      refresh();
+    }
+  }
+  return (
+    <Modal className="dw-drawer" busy={busy} close={close} name="Appointment details">
+      <h2>Appointment details</h2>
+      <div className="dw-person">
+        <Initials name={v.name} />
+        <div>
+          <strong>{v.name || "Patient"}</strong>
+          <Badge v={v} />
+        </div>
+      </div>
+      <dl>
+        {[
+          ["Appointment", dateLabel(v.date)],
+          ["Time", time(v.time)],
+          ["Payment method", v.method === "ONLINE" ? "Online" : "At clinic"],
+          ["Booking ID", v.id],
+          ...[
+            ["Arrived", v.arrival],
+            ["Consultation started", v.started],
+            ["Completed", v.completed],
+          ]
+            .filter(([, t]) => t)
+            .map(([k, t]) => [
+              k,
+              new Date(t).toLocaleTimeString("en-IN", {
+                hour: "numeric",
+                minute: "2-digit",
+                timeZone: board.zone,
+              }),
+            ]),
+        ].map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+      {v.pending && <p>Cancellation awaiting administrator approval.</p>}
+      {hint && <p>{hint}</p>}
+      {action && (
+        <div className="dw-confirm">
+          <b>{actions[action]}?</b>
+          <p>
+            {action === "CHECK_IN"
+              ? "Confirm that this patient has arrived."
+              : action === "START"
+                ? "This starts the visit and prevents cancellation and rescheduling."
+                : "Confirm the consultation is finished. This closes the appointment."}
+          </p>
+          <button disabled={busy || !!error} className="dw-primary" onClick={save}>
+            {busy ? "Saving…" : "Confirm " + actions[action].toLowerCase()}
+          </button>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {active(v) && !v.started && (
+        <Link to={"/doctor/appointments?date=" + v.date} onClick={close}>
+          Manage appointments for this day →
+        </Link>
+      )}
+    </Modal>
+  );
+}

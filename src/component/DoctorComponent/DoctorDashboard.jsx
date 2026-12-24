@@ -1,220 +1,475 @@
 import { useState } from "react";
-import DoctorDashboardStats from "./DoctorDashboardStats";
-import { Link } from "react-router-dom";
-import NotificationBell from "../NotificationComponent/NotificationBell";
 import { useQuery } from "@tanstack/react-query";
-import { useSchedule } from "../../query/schedule";
-import { CalendarX, ChevronLeft, ChevronRight } from "lucide-react";
-import OverlayLoader from "../Common/Loader";
-import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
+import { useLocation, useSearchParams, useOutletContext, Link } from "react-router-dom";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  RefreshCw,
+  Search,
+  Clock3,
+  Star,
+  CalendarCheck,
+  FileText,
+} from "lucide-react";
+import { useApiService } from "../../hooks/useAuthWithAxios";
+import ClinicView from "./ClinicView";
+import Stats, { Trends, Earnings } from "./DoctorDashboardStats";
+import { Initials, Badge, time, dateLabel, state, active, shift } from "./DoctorUI";
+import VisitPanel, { Next, root } from "./VisitPanel";
 
-const ITEMS_PER_PAGE = 5;
-
-const DoctorDashboard = () => {
-  const [currentPage, setCurrentPage] = useState(0);
-  const [pageSize] = useState(ITEMS_PER_PAGE);
-
-  const { user } = useAuthWithAxios();
-  const doctorId = user.doctorId || "";
-  const name = user?.fullname?.split(" ")[0];
-  const consultationFees = user?.consultationFees;
-  const api = useApiService();
-  const today = new Date().toISOString().split("T")[0];
-  const { todayAppointments, paginationInfo, isLoading, failed, retry } = useSchedule(
-    doctorId,
-    today,
-    today,
-    ["BOOKED", "RESCHEDULED"],
-    currentPage,
-    pageSize,
-  );
-  const count = useQuery({
-    queryKey: ["doctorSchedule", "count", doctorId],
-    enabled: !!doctorId,
-    queryFn: async ({ signal }) =>
-      (
-        await api.get("/appointment/doctor/appointment-count/" + encodeURIComponent(doctorId), null, {
-          signal,
-        })
-      ).data,
-  });
-  const totalAppointmentsLength = count.data ?? 0;
-  const totalRevenue = totalAppointmentsLength * consultationFees || 0;
-  const handlePageChange = setCurrentPage;
+function Pager({ page, setPage, more }) {
+  if (!page && !more) return null;
   return (
-    <div className="p-4 space-y-6 bg-gradient-to-b from-[#f0f4ff] to-[#ffffff] min-h-full">
-      {/* Header */}
-      <div className="bg-white rounded-2xl shadow-lg p-6 space-y-2 flex justify-between">
-        <div className="">
-          <h2 className="text-xl font-semibold text-indigo-700">Good Morning, Dr. {name}!</h2>
-          <p className="text-sm text-gray-500">
-            You have {paginationInfo?.totalElements} patients waiting today.
-          </p>
-        </div>
-        <Link to={"/doctor/notifications"}>
-          <div>
-            <NotificationBell />
-          </div>
-        </Link>
+    <div className="dw-pager">
+      <button disabled={!page} aria-label="Previous page" onClick={() => setPage(page - 1)}>
+        <ChevronLeft size={16} />
+      </button>
+      Page {page + 1}
+      <button disabled={!more} aria-label="Next page" onClick={() => setPage(page + 1)}>
+        <ChevronRight size={16} />
+      </button>
+    </div>
+  );
+}
+function Schedule({ rows, open, dates = false, empty = "No matching appointments" }) {
+  if (!rows.length)
+    return (
+      <div className="dw-empty">
+        <CalendarCheck />
+        <p>{empty}</p>
       </div>
+    );
+  return (
+    <table className="dw-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Patient</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th aria-label="Details" />
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((v) => (
+          <tr key={v.id}>
+            <td>
+              {dates && <small>{dateLabel(v.date)}</small>}
+              {time(v.time)}
+            </td>
+            <td>
+              <button onClick={() => open(v)}>
+                <Initials name={v.name} />
+                <strong>{v.name || "Patient"}</strong>
+              </button>
+            </td>
+            <td>{v.method === "ONLINE" ? "Online" : v.method === "CASH" ? "Cash" : "—"}</td>
+            <td>
+              <Badge v={v} />
+            </td>
+            <td>
+              <button aria-label={"Open " + v.name + " at " + time(v.time)} onClick={() => open(v)}>
+                <ChevronRight size={17} />
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+function Calendar({ day, pick }) {
+  const first = day.slice(0, 8) + "01",
+    offset = (new Date(first + "T12:00Z").getUTCDay() + 6) % 7;
+  const next = shift(first, 32).slice(0, 8) + "01";
+  return (
+    <section className="dw-panel">
+      <div className="dw-head">
+        <button aria-label="Previous month" onClick={() => pick(shift(first, -1).slice(0, 8) + "01")}>
+          <ChevronLeft />
+        </button>
+        <h2>{dateLabel(day, { month: "long", year: "numeric" })}</h2>
+        <button aria-label="Next month" onClick={() => pick(next)}>
+          <ChevronRight />
+        </button>
+      </div>
+      <div className="dw-calendar">
+        {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => (
+          <b key={w}>{w}</b>
+        ))}
+        {Array.from({ length: 42 }, (_, i) => shift(first, i - offset)).map((d) => (
+          <button
+            key={d}
+            aria-label={dateLabel(d)}
+            aria-pressed={day === d}
+            className={d.slice(0, 7) !== day.slice(0, 7) ? "muted" : ""}
+            onClick={() => pick(d)}
+          >
+            {+d.slice(-2)}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+function Loading() {
+  return (
+    <div className="dw-loading" role="status" aria-label="Loading workspace">
+      <div />
+      <div />
+      <div />
+      <div />
+      <div />
+      <div />
+    </div>
+  );
+}
+function Failure({ retry }) {
+  return (
+    <p className="dw-note" role="alert">
+      Could not refresh these records. <button onClick={retry}>Retry</button>
+    </p>
+  );
+}
 
-      {/* Dashboard Stats */}
-      <DoctorDashboardStats
-        totalRevenue={totalRevenue}
-        totalBookings={totalAppointmentsLength}
-        todayBookings={paginationInfo.totalElements}
-      />
-
-      {/* Appointments */}
-      <div className="bg-white rounded-2xl shadow-lg p-6 space-y-4">
-        <div className="border-b pb-2">
-          <h2 className="text-xl font-semibold text-indigo-700">Upcoming Appointments</h2>
-          <p className="text-sm text-gray-500">These are your appointments for today.</p>
-        </div>
-        {!isLoading && paginationInfo.totalElements > 0 && (
-          <div className="hidden md:grid grid-cols-5 gap-4 px-4 py-2 text-sm font-semibold text-black text-center">
-            <div>Date</div>
-            <div>Time</div>
-            <div>Patient</div>
-            <div>Payment</div>
-            <div>Status</div>
-          </div>
-        )}
-        <div className="space-y-3">
-          {/* loader till the appointment is loading */}
-          {isLoading && <OverlayLoader />}
-
-          {/* if no appointment for today */}
-          {failed && (
-            <p role="alert">
-              Unable to refresh appointments. <button onClick={retry}>Retry</button>
-            </p>
-          )}
-          {!failed && !isLoading && paginationInfo.totalElements === 0 && (
-            <div className="p-12 text-center">
-              <div className="bg-gray-50 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
-                <CalendarX className="h-10 w-10 text-gray-400" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-2">No Appointments Today</h3>
-              <p className="text-gray-500 mb-4">
-                You don't have any appointments scheduled for today. Enjoy your day!
-              </p>
-              <div className="flex justify-center gap-4">
-                <Link
-                  className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-                  to={"/doctor/appointments"}
+function Records({ mode, open, initial }) {
+  const [page, setPage] = useState(0),
+    [q, filter] = useState(initial);
+  const api = useApiService();
+  const reviews = mode === "reviews",
+    draft = mode === "prescriptions";
+  const [patient, select] = useState(null),
+    [notes, edit] = useState("");
+  const request = useQuery({
+    queryKey: ["doctorSchedule", mode, q, page],
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const result = reviews
+        ? await api.get(root + "/reviews", { page }, { signal })
+        : await api.post(root + "/patients", { page, q }, { signal });
+      return result.data;
+    },
+  });
+  const data = request.data;
+  if (patient)
+    return (
+      <section className="dw-panel dw-draft">
+        <h2>Prescription worksheet</h2>
+        <strong>
+          {patient.name} · {dateLabel(patient.date)}
+        </strong>
+        <p>Private draft only. Nothing is saved, signed or sent. Leaving this page clears the draft.</p>
+        <label>
+          Draft instructions
+          <textarea value={notes} onChange={(e) => edit(e.target.value)} />
+        </label>
+        <button
+          className="dw-primary"
+          onClick={() => {
+            select(null);
+            edit("");
+          }}
+        >
+          Discard draft
+        </button>
+      </section>
+    );
+  return (
+    <section className="dw-panel">
+      <div className="dw-head">
+        <h2>{reviews ? "Patient reviews" : draft ? "Prescription drafts" : "Patient visits"}</h2>
+      </div>
+      {draft && (
+        <p>
+          Choose a completed or ongoing visit for a temporary worksheet. This does not issue a prescription.
+        </p>
+      )}
+      {!reviews && (
+        <form
+          className="dw-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            filter(e.currentTarget.elements.term.value.trim());
+            setPage(0);
+          }}
+        >
+          <input
+            name="term"
+            maxLength={100}
+            defaultValue={initial}
+            aria-label="Patient name"
+            placeholder="Patient name"
+          />
+          <button className="dw-primary">
+            <Search size={16} /> Search
+          </button>
+        </form>
+      )}
+      {request.isError ? (
+        <Failure retry={() => request.refetch()} />
+      ) : !data ? (
+        <Loading />
+      ) : (
+        <>
+          {reviews ? (
+            data.rows.length ? (
+              data.rows.map((r, i) => (
+                <article key={i}>
+                  <b>
+                    <Star size={16} /> {r.stars} / 5
+                  </b>{" "}
+                  · {r.date?.slice(0, 10)}
+                  <p>{r.comment}</p>
+                </article>
+              ))
+            ) : (
+              <p>No reviews yet.</p>
+            )
+          ) : draft ? (
+            <>
+              {!data.rows.length && <p>No visits found.</p>}
+              {data.rows.map((v) => (
+                <button
+                  key={v.id}
+                  className="dw-draftline"
+                  onClick={() => select(v)}
+                  disabled={!v.started && v.status !== "COMPLETED"}
                 >
-                  View All Appointments
-                </Link>
-                <Link className="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors">
-                  Schedule New
-                </Link>
-              </div>
-            </div>
+                  <FileText size={18} />
+                  {v.name} · {dateLabel(v.date)} <Badge v={v} />
+                </button>
+              ))}
+            </>
+          ) : (
+            <Schedule rows={data.rows} open={open} dates />
           )}
+          <Pager page={page} setPage={setPage} more={data.more} />
+        </>
+      )}
+    </section>
+  );
+}
 
-          {/* if appointment found for today */}
-          {!isLoading &&
-            paginationInfo.totalElements > 0 &&
-            todayAppointments.map((appt, index) => (
-              <div
-                key={appt?.appointmentId || index}
-                className="bg-gray-100 rounded-2xl shadow-md hover:shadow-xl hover:scale-[1.01] transition transform p-4 grid grid-cols-1 md:grid-cols-5 gap-2 text-sm text-gray-800 items-center text-center"
-              >
-                <div className="font-medium">
-                  <span className="md:hidden font-semibold">Date: </span>
-                  {appt?.appointmentDate}
-                </div>
-                <div>
-                  <span className="md:hidden font-semibold">Time: </span>
-                  {appt?.appointmentTime}
-                </div>
-                <div>
-                  <span className="md:hidden font-semibold">Patient: </span>
-                  {appt?.patientName}
-                </div>
-                <div className="text-purple-600 font-medium">
-                  <span className="md:hidden font-semibold">Reason: </span>
-                  {appt?.paymentType}
-                </div>
-                <div>
-                  <span className="md:hidden font-semibold">Status: </span>
-                  <span
-                    className={`px-2 py-0.5 inline-flex text-xs leading-5 font-medium rounded-full ${
-                      appt?.status === "BOOKED"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-yellow-100 text-yellow-800"
-                    }`}
-                  >
-                    {appt?.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-        </div>
+export default function DoctorDashboard({ mode = "dashboard" }) {
+  const api = useApiService();
+  const { name, connected } = useOutletContext();
+  const location = useLocation();
+  const [params, update] = useSearchParams();
+  const viewDate = params.get("date") || "",
+    days = [7, 14, 30].includes(+params.get("days")) ? +params.get("days") : 7;
+  const [filter, setFilter] = useState("All"),
+    [page, setPage] = useState(0),
+    [selected, open] = useState(null);
+  const request = useQuery({
+    queryKey: ["doctorSchedule", "workspace", viewDate, days],
+    queryFn: async ({ signal }) =>
+      (await api.get(root, { days, ...(viewDate ? { date: viewDate } : {}) }, { signal })).data,
+    refetchInterval: ["dashboard", "queue", "calendar", "availability"].includes(mode) ? 15000 : false,
+    refetchOnWindowFocus: "always",
+    staleTime: 0,
+  });
+  const board = request.data;
+  function choose(key) {
+    setFilter(key);
+    setPage(0);
+  }
+  function pick(day) {
+    choose("All");
+    update({ days: String(days), ...(day ? { date: day } : {}) }, { replace: true });
+  }
+  function setDays(n) {
+    update({ ...Object.fromEntries(params), days: String(n) }, { replace: true });
+  }
+  if (!board)
+    return (
+      <div className="dw-home">
+        {request.isError ? (
+          <>
+            <Failure retry={() => request.refetch()} />
+            <button onClick={() => pick("")}>Go to today</button>
+          </>
+        ) : (
+          <Loading />
+        )}
       </div>
-
-      {/* Pagination */}
-      {paginationInfo.totalPages > 1 && (
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-700">
-              Showing <span className="font-medium">{currentPage * pageSize + 1}</span> to{" "}
-              <span className="font-medium">
-                {Math.min((currentPage + 1) * pageSize, paginationInfo.totalElements)}
-              </span>{" "}
-              of <span className="font-medium">{paginationInfo.totalElements}</span> appointments
-            </div>
-
-            <div className="flex items-center gap-2">
+    );
+  const { date, today, visits } = board;
+  const current = date === today,
+    home = mode === "dashboard",
+    hour = +board.now.slice(0, 2);
+  const queue = visits
+    .filter((v) => active(v) && !v.pending && v.arrival)
+    .sort((a, b) => Number(!!b.started) - Number(!!a.started) || a.arrival - b.arrival);
+  const next =
+    queue[0] ||
+    visits.find((v) => active(v) && !v.pending && (date > today || (current && v.time >= board.now)));
+  const list = mode === "queue" ? queue : visits.filter((v) => filter === "All" || state(v) === filter);
+  const index = Math.max(0, Math.min(page, Math.ceil(list.length / 5) - 1));
+  const dayPicker = (
+    <div className="dw-day">
+      <button aria-label="Previous day" onClick={() => pick(shift(date, -1))}>
+        <ChevronLeft size={17} />
+      </button>
+      <label>
+        <CalendarDays size={16} />
+        {current ? "Today" : dateLabel(date, { day: "numeric", month: "short" })}
+        <input aria-label="Schedule date" type="date" value={date} onChange={(e) => pick(e.target.value)} />
+      </label>
+      <button aria-label="Next day" onClick={() => pick(shift(date, 1))}>
+        <ChevronRight size={17} />
+      </button>
+    </div>
+  );
+  const table = (
+    <section className="dw-panel dw-agenda">
+      <div className="dw-head">
+        <h2>{mode === "queue" ? "Live queue" : current ? "Today’s schedule" : "Daily schedule"}</h2>
+        {dayPicker}
+      </div>
+      {filter !== "All" && (
+        <button className="dw-reset" onClick={() => choose("All")}>
+          {filter} ×
+        </button>
+      )}
+      <Schedule
+        rows={list.slice(index * 5, index * 5 + 5)}
+        open={open}
+        empty={mode === "queue" ? "No checked-in patients" : "No appointments for this selection"}
+      />
+      <div className="dw-foot">
+        <Link to={"/doctor/appointments?date=" + date}>
+          Manage appointments <ArrowRight size={15} />
+        </Link>
+        <Pager page={index} setPage={setPage} more={list.length > (index + 1) * 5} />
+      </div>
+    </section>
+  );
+  return (
+    <div className="dw-home">
+      {request.isError && <Failure retry={() => request.refetch()} />}
+      {home && (
+        <section className="dw-hero">
+          <ClinicView />
+          <div>
+            <p>
+              <CalendarDays size={16} />
+              {dateLabel(today, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+            </p>
+            <h1>
+              Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, Dr. {name.split(" ")[0]}!
+            </h1>
+            <p>
+              {current ? (
+                <>
+                  You have{" "}
+                  <strong>
+                    {visits.filter(active).length} active appointment
+                    {visits.filter(active).length === 1 ? "" : "s"}
+                  </strong>{" "}
+                  today.
+                </>
+              ) : (
+                "Viewing " + dateLabel(date)
+              )}{" "}
               <button
-                disabled={paginationInfo.first}
-                onClick={() => handlePageChange(currentPage - 1)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-                  paginationInfo.first
-                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                    : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400"
-                }`}
+                aria-label="Refresh schedule"
+                title={
+                  connected
+                    ? "Notifications connected · schedule refreshes every 15 seconds"
+                    : "Schedule refreshes every 15 seconds"
+                }
+                onClick={() => request.refetch()}
               >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
+                <RefreshCw size={14} />
               </button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, paginationInfo.totalPages) }, (_, i) => {
-                  const pageNum = i;
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => handlePageChange(pageNum)}
-                      className={`w-10 h-10 rounded-lg font-medium transition-all ${
-                        currentPage === pageNum
-                          ? "bg-indigo-600 text-white"
-                          : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      {pageNum + 1}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                disabled={paginationInfo.last}
-                onClick={() => handlePageChange(currentPage + 1)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-                  paginationInfo.last
-                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                    : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400"
-                }`}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
+            </p>
           </div>
+        </section>
+      )}
+      {!current && (
+        <div className="dw-note">
+          {dateLabel(date)} <button onClick={() => pick("")}>Return to today</button>
         </div>
+      )}
+      {board.activeDay && board.activeDay !== date && (
+        <button className="dw-note" onClick={() => pick(board.activeDay)}>
+          Open unfinished consultation · {dateLabel(board.activeDay)}
+        </button>
+      )}
+      {home && (
+        <>
+          <Stats board={board} filter={filter} select={choose} />
+          <div className="dw-grid">
+            <div className="dw-stack">
+              <Next v={next} board={board} open={open} />
+              <Link className="dw-openings" to={"/doctor/availability?date=" + date}>
+                <Clock3 size={16} />
+                {board.available.length} open {board.available.length === 1 ? "slot" : "slots"}{" "}
+                {current ? "today" : dateLabel(date, { day: "numeric", month: "short" })}
+                <ChevronRight size={16} />
+              </Link>
+              <Earnings board={board} />
+            </div>
+            {table}
+          </div>
+          <Trends board={board} days={days} setDays={setDays} pick={pick} />
+        </>
+      )}
+      {mode === "queue" && (
+        <div className="dw-grid">
+          <Next v={queue[0]} board={board} open={open} />
+          {table}
+        </div>
+      )}
+      {mode === "calendar" && (
+        <div className="dw-grid">
+          <Calendar day={date} pick={pick} />
+          {table}
+        </div>
+      )}
+      {mode === "availability" && (
+        <div className="dw-grid">
+          <Calendar day={date} pick={pick} />
+          <section className="dw-panel">
+            <div className="dw-head">
+              <h2>Open times</h2>
+              {dayPicker}
+            </div>
+            <p>
+              {board.available.length} open slots · {board.zone}. Temporary checkout holds may apply.
+            </p>
+            <div className="dw-times">
+              {board.available.map((t) => (
+                <span key={t}>
+                  <Clock3 size={15} />
+                  {time(t)}
+                </span>
+              ))}
+            </div>
+            <Link to="/doctor/settings/doctor-profile">Manage clinic hours →</Link>
+          </section>
+        </div>
+      )}
+      {mode === "earnings" && (
+        <>
+          <div className="dw-head">
+            <h2>Period ending {dateLabel(date)}</h2>
+            {dayPicker}
+          </div>
+          <div className="dw-grid">
+            <Earnings board={board} full />
+            <Trends board={board} days={days} setDays={setDays} pick={pick} />
+          </div>
+        </>
+      )}
+      {["patients", "reviews", "prescriptions"].includes(mode) && (
+        <Records key={location.key} mode={mode} initial={location.state?.search || ""} open={open} />
+      )}
+      {selected && (
+        <VisitPanel v={selected} board={board} close={() => open(null)} refresh={() => request.refetch()} />
       )}
     </div>
   );
-};
-
-export default DoctorDashboard;
+}

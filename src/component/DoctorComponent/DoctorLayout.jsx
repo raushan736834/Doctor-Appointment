@@ -1,145 +1,152 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import Sidebar from "./Sidebar";
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, Outlet, useLocation, useNavigate, Link } from "react-router-dom";
+import { Bell, PanelLeft, Menu, Search, ChevronDown } from "lucide-react";
 import { useAuth } from "../GlobalComponent/AuthProvider";
-import ConfirmationPopup from "../Common/ConfirmationPopup";
-import { FiAlertTriangle } from "react-icons/fi";
+import { useNotifications } from "../NotificationComponent/NotificationContext";
+import Sidebar, { groups } from "./Sidebar";
+import { Modal, Initials } from "./DoctorUI";
+import "@fontsource-variable/dm-sans";
+import "./workspace.css";
 
-const DoctorLayout = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const sidebarRef = useRef(null);
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { logout, accessToken, user } = useAuth();
-  const [showPopup, setShowPopup] = useState(false);
-
-  // destructure what you need
-  const roles = user?.roles || []; // your array of roles
-  const isDoctor = roles.includes("DOCTOR");
-  const accountStatus = user?.accountStatus;
-
-  // Check if current route is doctorOnboarding
-  const isOnboardingRoute = (location.pathname === "/doctor/doctorOnboarding") || (location.pathname === '/doctor/afterReview');
-  
-  // if no token, push back to home/login
+export default function DoctorLayout() {
+  const { accessToken, user, logout } = useAuth();
+  const { unreadCount, connected } = useNotifications();
+  const [narrow, setNarrow] = useState(false),
+    [open, setOpen] = useState(false),
+    [exit, setExit] = useState(false);
+  const location = useLocation(),
+    navigate = useNavigate(),
+    search = useRef();
+  const [term, setTerm] = useState("");
+  const ready = user?.accountStatus === "COMPLETE";
+  const path = location.pathname.split("/")[2];
+  const title = groups.flatMap((g) => g[1]).find((r) => r[0] === path)?.[1] || "Profile";
+  const onboarding = ["PENDING", "REJECTED"].includes(user?.accountStatus)
+    ? "afterReview"
+    : "doctorOnboarding";
+  const name = (user?.fullname || "Doctor").replace(/^Dr\.?\s+/i, "");
   useEffect(() => {
-    if (!accessToken) {
-      navigate("/", { replace: true });
-    }
-  }, [accessToken, navigate]);
-
-  // 👇 *** Onboarding enforcement ***
-  useEffect(() => {
-    if (!isDoctor) return;
-    if (
-      accountStatus !== "COMPLETE" && !["PENDING","REJECTED"].includes(accountStatus) &&
-      location.pathname !== "/doctor/doctorOnboarding"
-    ) {
-      
-      navigate("/doctor/doctorOnboarding", { replace: true });
-    }
-    if(["PENDING","REJECTED"].includes(accountStatus) && location.pathname !== '/doctor/afterReview'){
-      navigate("/doctor/afterReview",{state: {doctor: user}, replace: true });
-    }
-    if (
-      accountStatus === "COMPLETE" &&
-      isOnboardingRoute
-    ) {
-      navigate("/doctor/dashboard", { replace: true });
-    }
-  }, [isDoctor, accountStatus, location.pathname, navigate]);
-
-  // Close sidebar when clicking outside (but not on hamburger button)
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      const hamburgerButton = event.target.closest(
-        'button[aria-label*="sidebar"]'
-      );
-      if (hamburgerButton) return;
-
+    function shortcut(e) {
       if (
-        sidebarRef.current &&
-        !sidebarRef.current.contains(event.target) &&
-        sidebarOpen
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        search.current &&
+        !document.querySelector("dialog[open]")
       ) {
-        setSidebarOpen(false);
+        e.preventDefault();
+        search.current.focus();
       }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [sidebarOpen]);
-
-  const handleLogout = useCallback(async () => {
-    await logout();
-  }, [logout]);
-
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
+  useEffect(() => {
+    setTerm("");
+    setOpen(false);
+  }, [location]);
+  if (!accessToken) return <Navigate to="/auth/login" replace />;
+  if (!ready && path !== onboarding)
+    return <Navigate to={"/doctor/" + onboarding} state={{ doctor: user }} replace />;
+  if (ready && ["doctorOnboarding", "afterReview"].includes(path))
+    return <Navigate to="/doctor/dashboard" replace />;
+  const side = (
+    <Sidebar
+      approved={ready}
+      unread={unreadCount}
+      close={() => setOpen(false)}
+      exit={() => {
+        setOpen(false);
+        setExit(true);
+      }}
+    />
+  );
   return (
-    <div className="min-h-screen bg-white flex flex-col md:flex-row">
-      {/* Mobile Header */}
-      <div className="bg-white px-4 py-3 shadow md:hidden flex justify-between items-center fixed top-0 left-0 right-0 z-50 h-14">
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
-        >
-          <svg
-            className="w-6 h-6 text-gray-700"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+    <div className={"dw-shell" + (narrow ? " dw-narrow" : "")}>
+      <aside className="dw-nav">{side}</aside>
+      {open && (
+        <Modal name="Navigation" className="dw-nav dw-slide" close={() => setOpen(false)}>
+          {side}
+        </Modal>
+      )}
+      <div className="dw-body">
+        <div className="dw-bar">
+          <button
+            className="dw-desktop"
+            aria-label={narrow ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setNarrow(!narrow)}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d={
-                sidebarOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"
-              }
-            />
-          </svg>
-        </button>
+            <PanelLeft size={20} />
+          </button>
+          <button className="dw-mobile" aria-label="Open navigation" onClick={() => setOpen(true)}>
+            <Menu size={22} />
+          </button>
+          <strong>{title}</strong>
+          {ready && path === "dashboard" && (
+            <span
+              className={"dw-sync" + (connected ? " live" : "")}
+              title="The schedule updates every 15 seconds while this tab is active."
+            >
+              {connected ? "Live updates" : "Auto-refresh"}
+            </span>
+          )}
+          {ready && (
+            <>
+              <form
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  navigate("/doctor/patients", { state: { search: term.trim() } });
+                }}
+              >
+                <Search size={17} />
+                <input
+                  ref={search}
+                  maxLength={100}
+                  aria-label="Search patients"
+                  value={term}
+                  onChange={(e) => setTerm(e.target.value)}
+                  placeholder="Search patients…"
+                />
+                <kbd>Ctrl K</kbd>
+              </form>
+              <Link to="/doctor/patients" aria-label="Find patients" className="dw-find">
+                <Search size={19} />
+              </Link>
+              <Link
+                to="/doctor/notifications"
+                className="dw-bell"
+                aria-label={unreadCount + " unread notifications"}
+              >
+                <Bell size={20} />
+                {unreadCount > 0 && <i />}
+              </Link>
+            </>
+          )}
+          <Link className="dw-profile" to={ready ? "/doctor/settings" : "/doctor/" + onboarding}>
+            <Initials name={name} />
+            <div>
+              <strong>Dr. {name}</strong>
+              <small>Doctor</small>
+            </div>
+            <ChevronDown size={16} />
+          </Link>
+        </div>
+        <main>
+          <Outlet context={{ connected, name }} />
+        </main>
       </div>
-
-      {/* Sidebar */}
-      <aside
-        ref={sidebarRef}
-        className={`
-          fixed top-14 left-0 bottom-0 bg-gray-300 z-40 transform
-          transition-transform duration-300 ease-in-out overflow-hidden
-          ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
-          md:fixed md:top-0 md:translate-x-0 md:block md:shadow-none
-          ${isOnboardingRoute ? "w-20" : "w-48 md:w-48 lg:w-64"}
-        `}
-      >
-        <Sidebar
-          closeSidebar={() => setSidebarOpen(false)}
-          onLogoutClick={() => setShowPopup(true)}
-        />
-      </aside>
-
-      {/* Main Content */}
-      <main
-        className={`
-        flex-1 overflow-y-auto bg-white pt-14 md:pt-0 transition-all duration-300 ease-in-out
-        ${isOnboardingRoute ? "md:ml-16 lg:ml-16" : "md:ml-48 lg:ml-64"}
-      `}
-      >
-        <Outlet />
-      </main>
-
-      <ConfirmationPopup
-        isOpen={showPopup}
-        onClose={() => setShowPopup(false)}
-        onConfirm={handleLogout}
-        title="Confirm Logout"
-        message="Are you sure you want to logout?"
-        confirmText="Logout"
-        cancelText="Stay Logged in"
-        type="danger"
-        icon={FiAlertTriangle}
-      />
+      {exit && (
+        <Modal name="Sign out" close={() => setExit(false)}>
+          <h2>Sign out of HeyDoctor?</h2>
+          <p>Make sure any unsaved work is finished.</p>
+          <div className="dw-buttons">
+            <button onClick={() => setExit(false)}>Stay signed in</button>
+            <button className="dw-primary" onClick={logout}>
+              Sign out
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
-};
-
-export default DoctorLayout;
+}

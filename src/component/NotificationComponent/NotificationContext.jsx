@@ -76,6 +76,7 @@ export function NotificationProvider({ children, userEmail }) {
             seen.add(item.id);
             if (seen.size > 100) seen.delete(seen.values().next().value);
             desktop(item);
+            if(item.appointmentId) client.invalidateQueries({queryKey:["doctorSchedule"]});
             refreshNotifications();
           },
           accessToken,

@@ -1,12 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 
 const FilterDateComponent = ({ dateRange, onClose, onApply }) => {
-  const today = new Date().toLocaleDateString('en-CA');
-  
-  const [localDateRange, setLocalDateRange] = useState({
-    from: today,
-    to: today,
-  });
+  const [localDateRange, setLocalDateRange] = useState(dateRange);
 
   const dropdownRef = useRef();
 

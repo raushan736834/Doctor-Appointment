@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateVisits } from "../../query/client";
 import React, { useState } from "react";
@@ -18,7 +19,8 @@ const tabs = ["Appointment", "Completed", "Rescheduled", "Cancelled"];
 const ITEMS_PER_PAGE = 5;
 
 export default function Appointments() {
-  const today = new Date().toISOString().split("T")[0];
+  const [params] = useSearchParams();
+  const today = params.get("date") || new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
   const [activeTab, setActiveTab] = useState("Appointment");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [openMenuIndex, setOpenMenuIndex] = useState(null);
@@ -234,9 +236,9 @@ export default function Appointments() {
             <div className="bg-gray-50 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
               <CalendarX className="h-10 w-10 text-gray-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">No Appointments Today</h3>
+            <h3 className="text-lg font-semibold text-gray-800 mb-2">No appointments in this period</h3>
             <p className="text-gray-500 mb-4">
-              You don't have any appointments scheduled for today. Enjoy your day!
+              Try another date or appointment status.
             </p>
           </div>
         )}

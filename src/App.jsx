@@ -141,6 +141,7 @@ const AppContent = () => {
                     <Route path="doctor" element={<DoctorLayout />}>
                       <Route index element={<Navigate to="dashboard" replace />} />
                       <Route path="dashboard" element={<DoctorDashboard />} />
+                      {["calendar","queue","patients","prescriptions","availability","earnings","reviews"].map(page => <Route key={page} path={page} element={<DoctorDashboard key={page} mode={page}/>} />)}
                       <Route path="doctorOnboarding" element={<DoctorOnboarding />} />
                       <Route path="afterReview" element={<AfterReviewStep />} />
                       <Route path="personalInfo" element={<DoctorPersonalInfo />} />

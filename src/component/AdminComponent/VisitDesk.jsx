@@ -10,6 +10,7 @@ const root = "/admin/appointments/";
 export function refundBlock(row) {
   const [, capture, amount, status, refund, appointment, visit, receipt, payment, method, review] = row;
   if (visit === "COMPLETED") return "Consultation completed";
+  if(row[11]) return "Consultation in progress";
   if (review) return "Payment review required";
   if (status === "FAILED") return "Check with Razorpay";
   if (refund || status !== "NOT_REQUIRED")
@@ -153,6 +154,7 @@ function VisitForm({ visits, scope, save, busy }) {
     p?.paymentId,
     v.method,
     p?.review,
+    v.inConsultation,
   ]);
   const total = visits.reduce((sum, x) => sum + (x.payment?.amountPaise || 0), 0);
   const cancelBlock = !v.upcoming

@@ -218,6 +218,7 @@ function VisitForm({ visits, scope, save, busy }) {
   return (
     <>
       <section className="visit-summary">
+        {bulk&&<p>This closes the entire clinic day for this doctor. Only selected visits will be cancelled. Other affected patients will be notified.</p>}
         <strong>{v.doctor ? "Dr. " + v.doctor : "Doctor " + v.doctorId}</strong>
         <p>
           {v.date} · {bulk ? visits.length + " selected visits" : v.time + " · " + v.status}

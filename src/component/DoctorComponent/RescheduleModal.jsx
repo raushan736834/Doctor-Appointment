@@ -72,6 +72,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
     try {
       const data = {
         appointmentId: newData.id,
+        affectedSlotId: selectedAppointment.affectedSlotId,
         newSlotId: newData.slotId
       };
 

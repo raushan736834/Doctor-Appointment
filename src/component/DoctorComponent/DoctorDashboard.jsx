@@ -1,3 +1,4 @@
+import Availability from "./Availability";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useSearchParams, useOutletContext, Link } from "react-router-dom";
@@ -427,29 +428,10 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
           {table}
         </div>
       )}
-      {mode === "availability" && (
-        <div className="dw-grid">
-          <Calendar day={date} pick={pick} />
-          <section className="dw-panel">
-            <div className="dw-head">
-              <h2>Open times</h2>
-              {dayPicker}
-            </div>
-            <p>
-              {board.available.length} open slots · {board.zone}. Temporary checkout holds may apply.
-            </p>
-            <div className="dw-times">
-              {board.available.map((t) => (
-                <span key={t}>
-                  <Clock3 size={15} />
-                  {time(t)}
-                </span>
-              ))}
-            </div>
-            <Link to="/doctor/settings/doctor-profile">Manage clinic hours →</Link>
-          </section>
-        </div>
-      )}
+      {mode === "availability" && <>
+        <div className="dw-head"><h2>Clinic availability</h2>{dayPicker}</div>
+        <Availability board={board}/>
+      </>}
       {mode === "earnings" && (
         <>
           <div className="dw-head">

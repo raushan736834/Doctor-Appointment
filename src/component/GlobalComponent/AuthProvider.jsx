@@ -116,7 +116,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password,adminCode) => {
     restoring.current?.abort();
     try {
-      dispatch({ type: 'SET_LOADING', payload: true });
+      // Login owns its pending state. Global session loading unmounts the OTP form.
       dispatch({ type: 'CLEAR_ERROR' });
 
       const response = await axiosInstance.post('/auth/login', { email, password,...(adminCode?{adminCode}:{}) }, { withCredentials: true });

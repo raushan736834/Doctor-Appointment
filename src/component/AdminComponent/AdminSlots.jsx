@@ -1,3 +1,4 @@
+import SlotRetention from "./SlotRetention";
 import Shimmer from "../Shimmer/Shimmer";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +39,7 @@ function Confirm({request,busy,close,submit}){
   </dialog>;
 }
 
-function DayBoard({doctor,date,move,ask,busy}){
+function DayBoard({doctor,date,move,ask,busy,today}){
   const api=useApiService();
   const [picked,setPicked]=useState([]);
   const [filter,setFilter]=useState("");
@@ -71,10 +72,11 @@ function DayBoard({doctor,date,move,ask,busy}){
         <button aria-label="Refresh slots" disabled={board.isFetching} onClick={()=>board.refetch()}><RefreshCw/></button>
       </div>
     </div>
+    <SlotRetention doctorId={doctor.id} date={date}/>
     {board.isError?<p role="alert">Unable to load this day. <button onClick={()=>board.refetch()}>Retry</button></p>:
       !board.data?<Shimmer variant="slots" label="Loading slots…"/>:<>
       <div className="as-metrics">
-        {[["All slots",rows.length],["Available",rows.filter(s=>s.state==="AVAILABLE").length],
+        {[[date<today?"Retained rows":"All slots",rows.length],["Available",rows.filter(s=>s.state==="AVAILABLE").length],
           ["Booked",rows.filter(s=>s.state==="BOOKED").length],["Admin blocks",rows.filter(s=>s.state==="BLOCKED").length]]
           .map(([title,count])=><div key={title}>{title}<strong>{count}</strong></div>)}
       </div>
@@ -96,7 +98,7 @@ function DayBoard({doctor,date,move,ask,busy}){
           </button>;
         })}
       </div>
-      {!visible.length && <p className="as-empty">{rows.length?"No slots match this status.":"No slots for this date. Check weekly hours, exceptions and the generation period."}</p>}
+      {!visible.length && <p className="as-empty">{rows.length?"No slots match this status.":date<today?"No slot rows remain for this date.":"No slots for this date. Check weekly hours, exceptions and the generation period."}</p>}
       <div className="as-row as-bottom">
         {stale ? <p role="alert">Availability changed. Clear and select again.</p> :
           <p>{choice.length?choice.length+" selected":"Select available times to block or admin blocks to reopen."}</p>}
@@ -180,7 +182,7 @@ export default function AdminSlots(){
           <button disabled={!data?.more} onClick={()=>setSearch({...search,page:search.page+1})}>Next</button>
         </div>
       </section>
-      {doctor?<DayBoard key={JSON.stringify([doctor.id,date,revision])} doctor={doctor} date={date} move={move} ask={ask} busy={busy}/>:
+      {doctor?<DayBoard key={JSON.stringify([doctor.id,date,revision])} doctor={doctor} today={data?.today} date={date} move={move} ask={ask} busy={busy}/>:
         <section className="as-panel as-empty"><CalendarPlus size={36}/><h2>Choose a doctor</h2><p>Select a clinic to see its schedule and available times.</p></section>}
     </div>
     {request && <Confirm request={request} close={()=>ask(null)} submit={submit} busy={busy}/>}

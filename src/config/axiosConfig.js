@@ -25,9 +25,24 @@ export const setAuthFunctions = (functions) => {
   authFunctions = functions;
 };
 
+// Only anonymous directory reads. Do not include admin onboarding writes under /api/public.
+function publicRead(config) {
+  return config?.method?.toLowerCase() === "get" &&
+    /^\/?api\/public\/(?:getSpecialist|cities|search|searchByCityAndSpecialist|booked-slots|(?:getDoctor|operatingHours)\/[^/?#]+)$/.test(
+      (config.url || "").split(/[?#]/)[0]
+    );
+}
+
 // Request interceptor to add access token and handle content types
 axiosInstance.interceptors.request.use(
   (config) => {
+    if (publicRead(config)) {
+      config.withCredentials = false;
+      config.headers.delete("Authorization");
+      config.headers.delete("Content-Type");
+      config.headers.delete("X-Requested-With");
+      return config;
+    }
     if(["/auth/refresh-token","/auth/logout","/auth/logout-all","/auth/reset"].includes(config.url)) config.headers["X-Requested-With"]="XMLHttpRequest";
     // Skip adding Authorization header for refresh-token endpoint
     // Refresh token endpoint should use cookies/refresh token, not access token
@@ -64,6 +79,7 @@ axiosInstance.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+    if (publicRead(originalRequest)) return Promise.reject(error);
 
     // Refresh credentials for the next action, but never resubmit a financial
     // or reservation write or admin review, including requests waiting on another refresh.

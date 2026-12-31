@@ -1,6 +1,6 @@
 import { Star, CheckCircle, MessageSquare } from "lucide-react";
 
-export default function DoctorReviews({ reviews, averageRating }) {
+export default function DoctorReviews({ reviews, averageRating, stats }) {
   return (
     <div className="dp-rev-section">
       <div className="dp-rev-header">
@@ -8,11 +8,6 @@ export default function DoctorReviews({ reviews, averageRating }) {
           <MessageSquare className="w-6 h-6 dp-rev-icon" />
           <h2 className="dp-rev-title">Patient Reviews</h2>
         </div>
-        {reviews && reviews.length > 0 && (
-          <span className="dp-rev-link">
-            View all reviews <span>→</span>
-          </span>
-        )}
       </div>
 
       {reviews && reviews.length > 0 ? (
@@ -20,24 +15,24 @@ export default function DoctorReviews({ reviews, averageRating }) {
           <div className="dp-rev-summary">
             <div className="dp-rev-big-rating">
               <div className="flex items-baseline gap-1">
-                <span className="dp-rev-big-score">{averageRating || "5.0"}</span>
+                <span className="dp-rev-big-score">{averageRating ?? "—"}</span>
                 <span className="dp-rev-big-out">/5</span>
               </div>
               <div className="dp-rev-big-stars">
                 {[1, 2, 3, 4, 5].map((s) => (
                   <Star
                     key={s}
-                    className={s > Math.round(averageRating || 5) ? "text-gray-200 fill-gray-200" : ""}
+                    className={s > Math.round(averageRating ?? 0) ? "text-gray-200 fill-gray-200" : ""}
                   />
                 ))}
               </div>
-              <span className="dp-rev-count">Based on {reviews.length} reviews</span>
+              <span className="dp-rev-count">Based on {stats.total} reviews</span>
             </div>
 
             <div className="dp-rev-bars">
               {[5, 4, 3, 2, 1].map((num) => {
-                const count = reviews.filter((r) => Math.round(r.rating || 5) === num).length;
-                const pct = reviews.length ? (count / reviews.length) * 100 : 0;
+                const count = stats.counts[num - 1];
+                const pct = stats.total ? (count / stats.total) * 100 : 0;
                 return (
                   <div key={num} className="dp-rev-row">
                     <span className="dp-rev-label">{num}★</span>
@@ -65,16 +60,19 @@ export default function DoctorReviews({ reviews, averageRating }) {
                     </div>
                     <div className="dp-rev-meta">
                       <h3 className="dp-rev-name">{review.name}</h3>
-                      <span className="dp-rev-date">Recent visit</span>
+                      <span className="dp-rev-date">{review.day || "Verified review"}</span>
                     </div>
                   </div>
                   <div className="dp-rev-stars">
-                    {[...Array(review.rating || 5)].map((_, i) => (
+                    {[...Array(review.rating)].map((_, i) => (
                       <Star key={i} />
                     ))}
                   </div>
                 </div>
-                <p className="dp-rev-text">{review.comment}</p>
+                {review.comment && <p className="dp-rev-text">{review.comment}</p>}
+                {review.reply && <blockquote className="my-3 rounded-xl bg-teal-50 p-4 text-teal-900">
+                  <strong>Doctor’s reply</strong><p>{review.reply}</p>
+                </blockquote>}
                 <div className="dp-rev-verified">
                   <CheckCircle />
                   <span>Verified Patient</span>

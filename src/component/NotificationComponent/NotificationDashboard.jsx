@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import AnnouncementPreferences from "./AnnouncementPreferences";
 import { useNotifications, useInbox } from "./NotificationContext";
 import ConnectionStatus from "./ConnectionStatus";
@@ -115,7 +116,7 @@ const NotificationDashboard = ({ userEmail }) => {
 
         <div className="divide-y divide-gray-200">
           {pending ? (
-            <p role="status">Loading notifications…</p>
+            <Shimmer variant="list" label="Loading notifications…"/>
           ) : failed && !notifications.length ? null : notifications.length === 0 ? (
             <div className="p-8 text-center">
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">

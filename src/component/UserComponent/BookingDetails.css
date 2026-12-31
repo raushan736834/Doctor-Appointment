@@ -1,0 +1,76 @@
+.bk-page{--ink:#122f3b;--muted:#526979;--teal:#006e63;--border:#dae6e7;background:#f5f9fa;color:var(--ink);min-height:85vh;font:14px/1.5 Inter,system-ui,sans-serif;padding:32px 24px 90px;overflow-wrap:anywhere}
+.bk-wrap{max-width:1100px;margin:auto}
+.bk-page button,.bk-page a{transition:background .16s,color .16s;cursor:pointer}
+.bk-page button:disabled{cursor:default;opacity:.55}
+.bk-page :focus-visible{outline:3px solid #099b90;outline-offset:3px}
+.bk-hero,.bk-tools,.bk-top,.bk-actions,.bk-pages,.bk-filters,.bk-count,.bk-info,.bk-info>div,.bk-page .bk-btn,.bk-details,.bk-count button,.bk-rating{display:flex;align-items:center;gap:10px}
+.bk-hero{position:relative;justify-content:space-between;background:linear-gradient(110deg,#e5f7f3,#d2f3ea);border:1px solid #caeae2;border-radius:22px;padding:26px 36px;overflow:hidden}
+.bk-hero h1{font-size:clamp(26px,3.2vw,36px);font-weight:750;letter-spacing:-.045em;line-height:1.2}
+.bk-hero p{margin:7px 0 20px;color:#3a5f62;font-size:15px}
+.bk-art{width:285px;margin:-10px 20px -10px 0}
+.bk-page .bk-btn{display:inline-flex;justify-content:center;gap:7px;padding:10px 15px;min-height:42px;line-height:1.3;border-radius:10px;font-size:14px;font-weight:600;border:1px solid #d0e0df;color:#234655;background:white;text-decoration:none}
+.bk-page .bk-btn:hover:not(:disabled){background:#edf5f5}
+.bk-page .bk-primary{background:var(--teal);color:white;border-color:transparent}
+.bk-page .bk-primary:hover:not(:disabled){background:#00544c}
+.bk-filters{scroll-margin-top:85px;gap:24px;overflow-x:auto;scrollbar-width:thin;margin-top:18px;border-bottom:1px solid #d6e3e4}
+.bk-filters button{font-size:14px;font-weight:600;color:var(--muted);padding:16px 5px 13px;border-bottom:3px solid transparent}
+.bk-filters button[aria-pressed=true],.bk-filters button:hover{color:var(--teal);border-color:var(--teal)}
+.bk-count{justify-content:space-between;padding:13px 1px;color:var(--muted);font-size:13px;font-weight:500}
+.bk-count button,.bk-details{gap:6px;color:var(--teal);font-weight:600;padding:7px 0}
+.bk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.bk-card,.bk-empty{background:white;border:1px solid var(--border);border-radius:18px;padding:22px 24px 16px;box-shadow:0 3px 10px #153d4710}
+.bk-top{gap:13px}
+.bk-avatar{display:grid;place-items:center;flex:none;width:52px;height:52px;background:#d8f3ef;color:#076c64;font-weight:700;border-radius:50%;font-size:18px}
+.bk-card:nth-child(3n+2) .bk-avatar{background:#e0edff;color:#315a93}
+.bk-card:nth-child(3n) .bk-avatar{background:#f0eafd;color:#67519b}
+.bk-person{min-width:0;flex:1}
+.bk-person h2,.bk-empty h2,.bk-dialog h2{font-size:18px;color:var(--ink);line-height:1.35;font-weight:700;letter-spacing:-.025em}
+.bk-person p,.bk-note,.bk-extra dt{color:var(--muted);font-size:13px;margin-top:3px}
+.bk-status{display:inline-flex;align-items:center;gap:6px;background:#fff3d9;color:#855000;border-radius:20px;font-size:12px;font-weight:600;padding:5px 10px;max-width:42%}
+.bk-status:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%;flex:none}
+.bk-status[data-state=BOOKED]{background:#dcf8eb;color:#05664e}
+.bk-status[data-state=RESCHEDULED]{background:#efeaff;color:#6445a0}
+.bk-status[data-state=COMPLETED]{background:#e6f1ff;color:#265795}
+.bk-status[data-state=CANCELLED]{background:#ffeded;color:#ac3641}
+.bk-status[data-state=EXPIRED]{background:#edf1f4;color:#485763}
+.bk-info{flex-wrap:wrap;gap:10px 22px;margin:20px 0 16px;color:#304e5b;font-weight:500}
+.bk-info>div{gap:8px;min-width:0}
+.bk-info>div:last-child{width:100%}
+.bk-info svg{width:17px;height:17px;flex:none;color:#598180}
+.bk-actions{border-top:1px solid #e6eded;flex-wrap:wrap;padding-top:14px;min-height:54px;font-size:13px;font-weight:600}
+.bk-page .bk-change{background:#edf9f6;color:var(--teal);border-color:#ceeddf;font-size:13px;min-height:38px;padding:8px 12px}
+.bk-page .bk-change:hover:not(:disabled){background:#d7f4ec}
+.bk-cancel{color:#a63745;padding:8px}
+.bk-details{margin-left:auto}
+.bk-details[aria-expanded=true] svg{transform:rotate(180deg)}
+.bk-details:hover,.bk-cancel:hover,.bk-count button:hover{text-decoration:underline}
+.bk-extra{padding:15px 0 5px;color:#324e5a;border-top:1px solid var(--border);margin-top:12px}
+.bk-extra dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bk-extra dd{font-weight:600}
+.bk-extra>p{margin:14px 0}
+.bk-extra a{display:inline-flex;align-items:center;gap:3px;color:var(--teal);font-weight:600}
+.bk-rating{color:#985809;gap:5px}
+.bk-pages{justify-content:center;margin:26px auto;gap:18px}
+.bk-empty{text-align:center;padding:44px 16px;color:var(--muted)}
+.bk-empty svg{margin:auto;color:var(--teal)}
+.bk-empty h2{margin:15px 0}
+.bk-dialog{margin:auto;padding:26px;max-width:min(440px,92vw);border:0;border-radius:18px;color:var(--ink)}
+.bk-dialog::backdrop{background:#0a283d85;backdrop-filter:blur(3px)}
+.bk-dialog p{margin:15px 0 22px;color:var(--muted)}
+.bk-dialog .bk-danger{background:#ae303f;color:white}
+.bk-dialog .bk-danger:hover:not(:disabled){background:#982637}
+@media(max-width:920px){.bk-grid{grid-template-columns:1fr}.bk-art{width:210px;margin:0}.bk-wrap{max-width:720px}.bk-filters{gap:17px}}
+@media(max-width:680px){
+.bk-page{padding:16px 14px 96px}.bk-hero{padding:21px 17px;border-radius:16px}.bk-art{display:none}.bk-hero p{font-size:14px;margin-bottom:16px}
+.bk-filters{margin-top:6px;gap:14px}.bk-card{padding:17px 15px 12px}.bk-person h2{font-size:16px}.bk-top{gap:9px}.bk-avatar{width:40px;height:40px;font-size:15px}
+.bk-status{font-size:11px;padding:5px 8px;max-width:36%}.bk-grid{gap:14px}.bk-info{font-size:13px;gap:10px 14px;margin:16px 0}.bk-actions{gap:5px;padding-top:10px}.bk-info>div{gap:6px}
+.bk-page .bk-btn,.bk-details,.bk-cancel{font-size:13px;padding:9px 8px;min-height:42px}.bk-details{padding-right:0}.bk-tools{gap:7px;flex-wrap:wrap}.bk-pages{gap:8px;font-size:13px}
+}
+@media(max-width:380px){.bk-tools .bk-btn{flex:1}.bk-change svg,.bk-details svg{display:none}.bk-status:before{display:none}.bk-info>div{width:100%}}
+.bk-filters button{white-space:nowrap;flex:none}
+@media(max-width:680px){
+  .bk-filters{flex-wrap:wrap;gap:6px;padding-top:10px;border:0;overflow:visible}
+  .bk-filters button{border:1px solid #d8e3e3;background:white;border-radius:20px;padding:8px 12px;font-size:13px}
+  .bk-filters button[aria-pressed=true]{color:white;background:var(--teal)}
+}
+@media(max-width:380px){.bk-filters button{padding:8px 9px;font-size:12px}.bk-tools svg{display:none}}

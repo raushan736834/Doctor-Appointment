@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import useDoctorBooking from "./useDoctorBooking";
 import ClinicContacts from "./ClinicContacts";
 import {
@@ -90,9 +91,7 @@ export default function DoctorBookingPanel({ doctor, availability, formatLocatio
 
         {/* Time Slot Selection */}
         {selectedDate && isLoadingSlots && (
-          <div className="mb-6 p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-800 text-sm">
-            Loading available slots...
-          </div>
+          <Shimmer variant="slots" label="Loading available slots…"/>
         )}
 
         {selectedDate && !isLoadingSlots && availableSlots.length > 0 && (

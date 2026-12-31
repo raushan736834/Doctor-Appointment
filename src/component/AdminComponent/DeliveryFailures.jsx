@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApiService } from "../../hooks/useAuthWithAxios";
@@ -33,7 +34,7 @@ export default function DeliveryFailures({ refresh }) {
         <button onClick={() => jobs.refetch()}>Refresh issues</button>
       </div>
       {jobs.isPending ? (
-        <p>Checking delivery…</p>
+        <Shimmer variant="text" label="Checking delivery…"/>
       ) : jobs.isError ? (
         <p role="alert">Could not load delivery issues.</p>
       ) : !jobs.data.length ? (

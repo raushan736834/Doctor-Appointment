@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useAdmin } from "./AdminAccess";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -137,7 +138,7 @@ export default function Specializations() {
       )}
       {notice && <p role="status">{notice}</p>}
       {catalog.isError && <p role="alert">Could not load specializations.</p>}
-      {catalog.isPending && <p>Loading catalog…</p>}
+      {catalog.isPending && <Shimmer variant="list" label="Loading catalog…"/>}
       {list && (
         <fieldset disabled={busy || !!edit || !!target} className="bg-white rounded-xl divide-y">
           {!list.content.length && <p className="p-4">No specializations yet.</p>}

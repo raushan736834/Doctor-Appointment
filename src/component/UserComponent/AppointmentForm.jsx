@@ -1,8 +1,9 @@
+import Shimmer from "../Shimmer/Shimmer";
 import React, { useState, useMemo, useEffect } from "react";
 import "react-datepicker/dist/react-datepicker.css";
 import { useSlots } from "../../hooks/useSlots";
 import { useApiService } from "../../hooks/useAuthWithAxios";
-import { Calendar, Clock, Loader2, ChevronDown } from "lucide-react";
+import { Calendar, Clock, ChevronDown } from "lucide-react";
 
 const AppointmentForm = ({
   id,
@@ -141,9 +142,7 @@ const AppointmentForm = ({
   }) => {
     if (loadingOperatingHours) {
       return (
-        <div className="flex justify-center items-center py-8">
-          Loading available slots...
-        </div>
+        <Shimmer variant="slots" label="Loading available slots…"/>
       );
     }
     if (operatingHoursError) {
@@ -236,7 +235,7 @@ const AppointmentForm = ({
     if (isLoading) {
       return (
         <div className="flex justify-center items-center py-8">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+          <Shimmer variant="slots" label="Loading slots…"/>
         </div>
       );
     }

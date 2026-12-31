@@ -2,9 +2,12 @@ import { NavLink } from "react-router-dom";
 import {
   LayoutGrid,
   ShieldCheck,
+  Flag,
   Stethoscope,
   Users,
   CalendarDays,
+  CalendarClock,
+  CalendarPlus,
   Wallet,
   Tags,
   Bell,
@@ -22,6 +25,8 @@ export const sections = [
     [
       ["dashboard", "Overview", LayoutGrid, "ALL"],
       ["appointments", "Appointments", CalendarDays, "SUPPORT"],
+      ["book-appointment", "Book appointment", CalendarPlus, "SUPPORT"],
+      ["slots", "Slot management", CalendarClock],
       ["patients", "Patients", Users, "SUPPORT"],
       ["payments", "Payments & refunds", Wallet, "FINANCE"],
     ],
@@ -31,6 +36,7 @@ export const sections = [
     [
       ["directory", "Doctor directory", Stethoscope, "SUPPORT"],
       ["doctor-verification", "Verification", ShieldCheck],
+      ["review-reports", "Reported reviews", Flag],
       ["specializations", "Specializations", Tags],
       ["doctors", "Import doctors", Upload],
     ],

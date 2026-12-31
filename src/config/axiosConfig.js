@@ -69,7 +69,7 @@ axiosInstance.interceptors.response.use(
     // or reservation write or admin review, including requests waiting on another refresh.
     const path = (originalRequest?.url || "").split(/[?#]/)[0];
     const guardedWrite = !["get","head","options"].includes(originalRequest?.method?.toLowerCase()) &&
-      /(?:^|\/)(?:api\/(?:payment|slots)\/|appointment\/|admin\/(?:appointments|payments|verifications|credential-reviews)\/)/.test(path);
+      /(?:^|\/)(?:api\/(?:payment|slots)\/|front-desk\/|appointment\/|admin\/(?:appointments|payments|slots|verifications|credential-reviews)\/)/.test(path);
 
     // Skip token refresh for auth endpoints (login, refresh-token, logout)
     const isAuthEndpoint = originalRequest?.url?.includes('/auth/me') || originalRequest?.url?.includes('/auth/login') || 

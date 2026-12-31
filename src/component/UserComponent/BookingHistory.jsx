@@ -1,128 +1,93 @@
+import { useState, useEffect } from "react";
+import { CalendarDays, Clock3, MapPin, Star, ChevronDown, CalendarSearch, ArrowUpRight } from "lucide-react";
+import CashReceipt from "../CashReceipt";
+import FollowUp from "../FollowUp";
+import PatientPrescription from "./PatientPrescription";
+import VisitInstructions from "./VisitInstructions";
+import UpcomingBookings from "./UpcomingBookings";
 import { experience } from "./experience";
-import { Calendar, Stethoscope, MapPin, Star } from "lucide-react";
-import defaultImage from "../../assets/img/defaultClinicImage.jpg";
 
-export default function BookingHistory({
-  rows,
-  getStatusStyle,
-  formatDate,
-  suspended,
-  handleReview,
-  pagination,
-}) {
-  return (
-    <>
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {rows.map((appointment) => (
-          <div
-            key={appointment.appointmentId}
-            className="group relative bg-white/70 backdrop-blur-xl rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden border border-white/20 hover:scale-[1.02] hover:-translate-y-1"
-          >
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-indigo-500/5 to-pink-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+const labels = {
+  BOOKED:"Booked", RESCHEDULED:"Rescheduled", COMPLETED:"Completed", CANCELLED:"Cancelled",
+  CANCEL_PENDING:"Cancellation pending", PAYMENT_PENDING:"Payment pending", NO_SHOW:"Missed", EXPIRED:"Expired"
+};
+const dayFormat = new Intl.DateTimeFormat("en-IN", {weekday:"short", day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
+const timeFormat = new Intl.DateTimeFormat("en-IN", {hour:"numeric",minute:"2-digit",hour12:true,timeZone:"UTC"});
+const clinicDate = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Kolkata"});
 
-            <div className="relative p-6">
-              <div className="flex items-start justify-between mb-6">
-                <div
-                  className={`px-4 py-2 rounded-full text-sm font-semibold ${getStatusStyle(appointment.status)}`}
-                >
-                  {appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1)}
-                </div>
-                {appointment.rating && appointment.review && (
-                  <div className="flex items-center space-x-1 bg-yellow-50 px-3 py-1 rounded-full border border-yellow-200">
-                    <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                    <span className="text-sm font-semibold text-gray-700">{appointment.rating}</span>
-                  </div>
-                )}
-              </div>
+export function visitTime(value) {
+  const date = new Date("2000-01-01T" + value + "Z");
+  return Number.isFinite(+date) ? timeFormat.format(date).toUpperCase() : "Time unavailable";
+}
 
-              <div className="flex items-center space-x-4 mb-6">
-                <div className="relative">
-                  <div className="w-16 h-16 rounded-2xl overflow-hidden ring-4 ring-white shadow-lg">
-                    <img
-                      src={defaultImage}
-                      alt={appointment?.doctorName}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg font-bold text-gray-800 truncate">{appointment?.doctorName}</h3>
-                  <div className="flex items-center space-x-2 text-sm text-gray-600">
-                    <Stethoscope className="w-4 h-4" />
-                    <span>{appointment?.specialization}</span>
-                  </div>
-                  <div className="flex items-center space-x-1 mt-1">
-                    <span className="text-xs text-gray-500">Experience · {experience(appointment?.yearOfExp)}</span>
-                  </div>
-                </div>
-              </div>
+export function visitDate(value) {
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(+date) ? dayFormat.format(date) : "Date unavailable";
+}
 
-              <div className="space-y-3 py-4">
-                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl border border-purple-100">
-                  <div className="flex items-center space-x-3">
-                    <Calendar className="w-5 h-5 text-purple-600" />
-                    <div>
-                      <div className="font-medium text-gray-800">
-                        {formatDate(appointment?.appointmentDate)}
-                      </div>
-                      <div className="text-sm text-gray-600">{appointment?.appointmentTime}</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-lg font-bold text-gray-800">₹{appointment?.consultationFees}</div>
-                  </div>
-                </div>
+function VisitCard({visit:v, now, handleReview, ...actions}) {
+  const [open, toggle] = useState(false);
+  const status = v.noShow ? "NO_SHOW" : v.status;
+  const future = Date.parse(v.appointmentDate + "T" + v.appointmentTime + "+05:30") > now;
+  const upcoming = future && ["BOOKED","RESCHEDULED"].includes(status);
+  const complete = status === "COMPLETED";
+  const name = v.doctorName?.trim().replace(/^dr\.?\s+/i,"");
+  const initials = name?.split(/\s+/).slice(0,2).map(w => w[0]).join("").toUpperCase();
+  const place = [v.clinicName,v.clinicAddress].filter(Boolean).join(", ");
+  const today = clinicDate.format(now);
+  const relative = v.appointmentDate === today ? "Today" : v.appointmentDate === clinicDate.format(now+86400000) ? "Tomorrow" : "";
+  const years = experience(v.yearOfExp);
+  return <article className="bk-card">
+    <div className="bk-top">
+      <span aria-hidden="true" className="bk-avatar">{initials || "Dr"}</span>
+      <div className="bk-person"><h2>{name ? "Dr. "+name : "Doctor"}</h2><p>{v.specialization || "Clinic visit"}</p></div>
+      <span className="bk-status" data-state={status}>{labels[status] || status?.replaceAll("_"," ") || "Unknown"}</span>
+    </div>
+    <div className="bk-info">
+      <div><CalendarDays/>{relative ? relative+", " : ""}{visitDate(v.appointmentDate)}</div>
+      <div><Clock3/>{visitTime(v.appointmentTime)}</div>
+      <div><MapPin/>{v.clinicName || v.clinicAddress || "Clinic location unavailable"}</div>
+    </div>
+    <div className="bk-actions">
+      {upcoming && <UpcomingBookings visit={v} {...actions}/>}
+      {complete && (v.rating ? <span className="bk-rating"><Star size={16} fill="currentColor"/> {v.rating}/5</span> :
+        !actions.suspended && <button className="bk-btn bk-change" onClick={()=>handleReview(v)}><Star size={16}/>Rate &amp; Review</button>)}
+      <button className="bk-details" aria-expanded={open} aria-controls={"info-"+v.appointmentId} onClick={()=>toggle(!open)}>
+        {open ? "Hide details" : "View details"}<ChevronDown size={16}/>
+      </button>
+    </div>
+    {status==="NO_SHOW" && <p className="bk-note">Contact the clinic if this attendance record is incorrect.</p>}
+    <div id={"info-"+v.appointmentId} hidden={!open}>
+      {open && <div className="bk-extra">
+        <dl>
+          <div><dt>Consultation fee</dt><dd>{v.consultationFees == null ? "Unavailable" : "₹"+v.consultationFees.toLocaleString("en-IN")}</dd></div>
+          <div><dt>Payment method</dt><dd>{v.cashCollected ? "Cash collected" : v.paymentType==="CASH" ? "Cash at clinic" : v.paymentType || "Unavailable"}</dd></div>
+          {years!=="Not specified" && <div><dt>Experience</dt><dd>{years}</dd></div>}
+          <div><dt>Appointment ID</dt><dd>{v.appointmentId}</dd></div>
+        </dl>
+        {place && <p>{place} {v.clinicAddress && <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(place)} target="_blank" rel="noreferrer">Open map <ArrowUpRight size={15}/></a>}</p>}
+        {v.review && <p>Your review{v.anonymous?" (anonymous)":""} · {v.review}</p>}
+        {!actions.suspended && v.cashCollected && <CashReceipt id={v.appointmentId}/>}
+        {complete && <>
+          {!actions.suspended && <VisitInstructions id={v.appointmentId}/>}
+          <PatientPrescription id={v.appointmentId}/>
+          {!actions.suspended && <FollowUp id={v.appointmentId} doctorName={v.doctorName}/>}
+        </>}
+      </div>}
+    </div>
+  </article>;
+}
 
-                <div className="flex items-center space-x-2 text-sm text-gray-600">
-                  <MapPin className="w-4 h-4" />
-                  <span className="truncate">{appointment?.clinicName}</span>
-                </div>
-              </div>
-
-              {appointment.rating && appointment.review ? (
-                <div className="mt-4 p-4 bg-gradient-to-r from-yellow-50 to-amber-50 rounded-xl border border-yellow-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center space-x-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star
-                          key={star}
-                          className={`w-4 h-4 ${
-                            star <= appointment.rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    {appointment.anonymous && <span className="text-xs text-gray-500 italic">Anonymous</span>}
-                  </div>
-                  <p className="text-sm text-gray-700 italic">"{appointment.review}"</p>
-                </div>
-              ) : !suspended && appointment.status === "COMPLETED" ? (
-                <button
-                  onClick={() => handleReview(appointment)}
-                  className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-gradient-to-r from-yellow-400 to-amber-500 text-white rounded-xl font-medium shadow-lg shadow-yellow-500/25 hover:shadow-yellow-500/40 hover:scale-105 transition-all duration-200"
-                >
-                  <Star className="w-4 h-4" />
-                  <span>Rate & Review</span>
-                </button>
-              ) : (
-                <div className="w-full py-3 text-center text-sm text-gray-500">
-                  {appointment.status.replaceAll("_", " ")}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-
-        {rows.length === 0 && (
-          <div className="col-span-full text-center py-12">
-            <div className="text-6xl mb-4">📋</div>
-            <h3 className="text-2xl font-bold text-gray-800 mb-2">No matching appointments</h3>
-            <p className="text-gray-600">Try another filter.</p>
-          </div>
-        )}
-      </div>
-
-      {pagination}
-    </>
-  );
+export default function BookingHistory({ rows, reset, ...props }) {
+  const [now,setNow] = useState(Date.now);
+  useEffect(()=>{
+    const timer = setInterval(()=>setNow(Date.now()), 15000);
+    return ()=>clearInterval(timer);
+  },[]);
+  if (!rows.length) return <section className="bk-empty">
+    <CalendarSearch size={34}/><h2>No matching appointments</h2>
+    {reset ? <button className="bk-btn" onClick={reset}>Show all appointments</button> :
+      <p>When you book a visit, it will appear here.</p>}
+  </section>;
+  return <div className="bk-grid">{rows.map(v=><VisitCard key={v.appointmentId} visit={v} now={now} {...props}/>)}</div>;
 }

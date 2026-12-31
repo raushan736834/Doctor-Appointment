@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useState, useEffect } from "react";
 import { User, GraduationCap, Building, Briefcase } from "lucide-react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
@@ -129,7 +130,7 @@ const DoctorPersonalInfo = () => {
         Could not load your profile. <button onClick={() => retry(attempt + 1)}>Retry</button>
       </p>
     );
-  if (!fetchData) return <p role="status">Loading profile…</p>;
+  if (!fetchData) return <Shimmer variant="profile" label="Loading profile…"/>;
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto">

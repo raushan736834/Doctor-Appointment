@@ -1,3 +1,5 @@
+import {useQuery} from "@tanstack/react-query";
+import {useApiService} from "../hooks/useAuthWithAxios";
 import { AlertCircle, User, CheckCircle, Mail } from "lucide-react";
 
 export default function PatientDetailsForm({
@@ -13,6 +15,13 @@ export default function PatientDetailsForm({
   handleBlur,
   email,
 }) {
+  const api=useApiService();
+  const family=useQuery({
+    queryKey:["patientIdentities",email],
+    enabled:selectedPatient==="someone-else" && !!email,
+    queryFn:async({signal})=>(await api.get("/appointment/user/patient-identities",{}, {signal})).data,
+    staleTime:0,gcTime:0
+  });
   return (
     <>
       {/* Error Message */}
@@ -61,6 +70,22 @@ export default function PatientDetailsForm({
 
       {/* Patient Details Form */}
       <div className="co-form-section">
+        {selectedPatient==="someone-else"&&<div className="co-input-group">
+          <label className="co-ig-label" htmlFor="family-person">Patient profile</label>
+          <select className="w-full rounded-xl border bg-white p-3" id="family-person"
+              value={formData.patientIdentityId||""} onChange={e=>{
+                const person=family.data?.find(p=>p.id===e.target.value);
+                handleInputChange("patientIdentityId",person?.id||"");
+                handleInputChange("patientFullName",person?.name||"");
+                handleInputChange("patientEmail","");
+                handleInputChange("phone","");
+              }}>
+            <option value="">Create a separate patient profile</option>
+            {family.data?.map(p=><option key={p.id} value={p.id}>{p.name} · {p.id.slice(-8)}</option>)}
+          </select>
+          <p className="mt-2 text-sm text-slate-600">Select a saved profile only for the same person. If unsure, create a separate profile.</p>
+          {family.isError&&<button type="button" onClick={()=>family.refetch()}>Retry loading saved profiles</button>}
+        </div>}
         {/* Name Field */}
         <div className="co-input-group" style={{ animationDelay: "0.3s" }}>
           <label className="co-ig-label">
@@ -79,6 +104,7 @@ export default function PatientDetailsForm({
               placeholder={
                 selectedPatient === "myself" ? "Enter your full name" : "Enter patient's full name"
               }
+              readOnly={selectedPatient==="someone-else" && !!formData.patientIdentityId}
               value={selectedPatient === "myself" ? formData.fullName || "" : formData.patientFullName || ""}
               onChange={(e) =>
                 handleInputChange(

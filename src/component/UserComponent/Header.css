@@ -197,20 +197,6 @@
 .ns-empty-subtitle { font-size: 14px; color: rgba(255,255,255,0.4); }
 
 /* Loading State */
-@keyframes nsPulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-.ns-skeleton { animation: nsPulse 1.5s infinite; cursor: default; }
-.ns-skeleton:hover { transform: none; background: transparent; }
-.ns-skeleton-avatar {
-  width: 44px; height: 44px; border-radius: 50%;
-  background: rgba(255,255,255,0.05); flex-shrink: 0;
-}
-.ns-skeleton-line {
-  height: 12px; border-radius: 6px; background: rgba(255,255,255,0.05);
-}
-
 /* Footer */
 .ns-dropdown-footer {
   padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.06);
@@ -422,3 +408,12 @@
 
 /* ── Brand text color ── */
 .navbar-brand-text { color: #ffffff; }
+
+/* Use one logo and keep the menu and profile at opposite edges on narrow screens. */
+@media (max-width: 960px) {
+  .hdr-inner { justify-content: space-between; padding: 0 12px; }
+  .hdr-inner .hdr-logo, .hdr-links, .hdr-search, .hdr-right, .hdr-spacer { display:none; }
+  .hdr-hamburger, .navbar-mobile-profile { display:flex; }
+  .mobile-only-center-logo { display:flex; position:absolute; left:50%; transform:translateX(-50%); align-items:center; gap:8px; }
+  .hdr-overlay-search .ns-wrap { width:100%; }
+}

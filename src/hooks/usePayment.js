@@ -1,3 +1,4 @@
+import { verifyCapture } from "../checkout/verifyCapture";
 import React, { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFinancialWrite, invalidateVisits } from "../query/client";
@@ -23,6 +24,7 @@ export default function usePayment({
   const clinicCardRef = useRef();
   const [errMsg, setErrMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [reconcile, setReconcile] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState("online");
@@ -72,17 +74,19 @@ export default function usePayment({
         selectedPayment: selectedPayment === "online" ? "ONLINE" : "CASH",
         selectedPatient: selectedPatient === "myself" ? "SELF" : "OTHER",
         phone: formData.phone,
+        ...(selectedPatient==="someone-else" && formData.patientIdentityId
+          ? {patientIdentityId:formData.patientIdentityId} : {}),
       };
 
       if (selectedPayment === "online") {
+        if (!window.Razorpay) throw new Error("Razorpay has not loaded. Check your connection and reload checkout.");
         const paymentInitData = { slotId };
         const razorResponse = await createOrder(() => api.post("/api/payment/create-order", paymentInitData));
         const { orderId, amount, currency, key } = razorResponse?.data;
 
-        if (!window.Razorpay) {
-          setErrMsg("Razorpay SDK not loaded");
-          setIsSubmitting(false);
-          return;
+        if (!razorResponse.success || !key || !orderId || currency !== "INR" ||
+            !Number.isSafeInteger(amount) || amount <= 0) {
+          throw new Error("Invalid payment order. Checkout was not opened.");
         }
 
         // Step 2: Store order data and open the custom payment modal
@@ -126,6 +130,7 @@ export default function usePayment({
     const { orderId, amount, currency, key, appointmentBooking } = pendingPaymentData;
 
     setShowPaymentModal(false);
+    setErrMsg("");
     setIsSubmitting(true);
 
     const methodConfig = {
@@ -152,6 +157,7 @@ export default function usePayment({
       },
     };
 
+    let failureCode;
     const options = {
       key,
       amount,
@@ -161,37 +167,40 @@ export default function usePayment({
 
       order_id: orderId,
       retry: { enabled: false },
-      config: methodConfig[method] || undefined,
+      ...(key.startsWith("rzp_test_") ? {} : { config: methodConfig[method] }),
       handler: async function (response) {
         if (handledOrders.current.has(orderId)) return;
         handledOrders.current.add(orderId);
+        setErrMsg("");
         const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = response;
 
         try {
           if (razorpay_order_id !== orderId) throw new Error("Unexpected order");
-          const verified = await verify(() =>
+          setVerifying(true);
+          await verifyCapture(() => verify(() =>
             api.post("/api/payment/verify", {
               razorpay_payment_id,
               razorpay_order_id,
               razorpay_signature,
             }),
-          );
-          if (!verified?.success) throw new Error("Verification failed");
+          ), deadline);
+          if (deadline && Date.now() >= deadline) throw new Error("Reservation expired");
           setBookingId(await book(() => submitBooking(slotId, appointmentBooking, orderId)));
           setIsSuccess(true);
           setPendingPaymentData(null);
         } catch {
           setReconcile(true);
         } finally {
+          setVerifying(false);
           invalidateVisits(client);
           setIsSubmitting(false);
         }
       },
-      prefill: {
+      ...(key.startsWith("rzp_test_") ? {} : { prefill: {
         name: appointmentBooking.fullName,
         email: appointmentBooking.patientEmail,
         contact: appointmentBooking.phone,
-      },
+      }}),
 
       theme: { color: "#14b8a6" },
       modal: {
@@ -201,15 +210,26 @@ export default function usePayment({
           setToast({
             show: true,
             type: "payment_error",
-            title: "Checkout closed",
+            title: failureCode ? "Razorpay payment failed (" + failureCode + ")" : "Checkout closed",
             message: "If money was debited, check your payment history before paying again.",
           });
         },
       },
     };
 
-    const rzp = new window.Razorpay(options);
-    rzp.open();
+    try {
+      const rzp = new window.Razorpay(options);
+      rzp.on?.("payment.failed", ({error} = {}) => {
+        if (handledOrders.current.has(orderId)) return;
+        failureCode = /^[A-Z_]{1,48}$/.test(error?.code) ? error.code : "DECLINED";
+        const reason = /^[a-z_]{1,64}$/.test(error?.reason) ? " (" + error.reason + ")" : "";
+        setErrMsg("Razorpay reported " + failureCode + reason + ". Check payment history before retrying.");
+      });
+      rzp.open();
+    } catch {
+      setIsSubmitting(false);
+      setErrMsg("Razorpay could not open. Check your connection and payment history before retrying.");
+    }
   };
 
   // Switches payment to clinic, scrolls & pulses the card
@@ -244,6 +264,7 @@ export default function usePayment({
     clinicCardRef,
     errMsg,
     isSubmitting,
+    verifying,
     isSuccess,
     reconcile,
     selectedPayment,

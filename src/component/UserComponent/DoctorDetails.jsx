@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useEffect, useState, useMemo } from "react";
 import DoctorCard from "./DoctorCard";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -149,18 +150,8 @@ const DoctorDetails = () => {
       {/* Main Content */}
       <div className="dd-content">
         {loading ? (
-          /* Loading State */
-          <div className="dd-grid">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="dd-skeleton">
-                <div className="dd-skeleton-img"></div>
-                <div className="dd-skeleton-body">
-                  <div className="dd-skeleton-line dd-skeleton-title"></div>
-                  <div className="dd-skeleton-line dd-skeleton-sub"></div>
-                  <div className="dd-skeleton-line dd-skeleton-btn"></div>
-                </div>
-              </div>
-            ))}
+          <div className="dd-grid" role="status" aria-label="Loading doctors…">
+            {Array.from({length:6},(_,i)=><Shimmer variant="doctor" panel silent key={i}/>)}
           </div>
         ) : filteredAndSortedDoctors.length === 0 ? (
           /* No Results State */

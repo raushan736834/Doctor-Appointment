@@ -1,9 +1,9 @@
+import Shimmer from "../Shimmer/Shimmer";
 import ReservationCountdown from "../../checkout/ReservationCountdown";
 import useCheckout from "../../hooks/useCheckout";
 import { useRef, useEffect } from "react";
 import { User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { CoolLoader } from "../Common/LoaderApp";
 import "./AppointmentDetails.css";
 import AppointmentSummary from "../../checkout/AppointmentSummary";
 import PatientDetailsForm from "../../checkout/PatientDetailsForm";
@@ -101,7 +101,7 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
     return <p role="alert">Unable to load clinic fees. Please reload to verify your reservation.</p>;
   }
   if (!doctorData) {
-    return <CoolLoader />;
+    return <Shimmer variant="details" label="Loading checkout…"/>;
   }
 
   return (
@@ -181,6 +181,7 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
 
                 {/* Submit Button */}
                 <CheckoutSubmit
+                  verifying={payment.verifying}
                   doctorData={doctorData}
                   isSubmitting={isSubmitting}
                   handleSubmit={handleSubmit}
@@ -225,6 +226,7 @@ const AppointmentDetails = ({ reservation, manual = false }) => {
       {/* ── Custom Payment Modal ── */}
       {showPaymentModal && (
         <PaymentModal
+          order={pendingPaymentData}
           handleClosePaymentModal={handleClosePaymentModal}
           doctorData={doctorData}
           handlePayWithMethod={handlePayWithMethod}

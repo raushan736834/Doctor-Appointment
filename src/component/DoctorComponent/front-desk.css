@@ -1,0 +1,28 @@
+.fd { color:#16383d; max-width:1180px; padding:clamp(14px,3vw,38px); margin:auto; font:15px/1.5 'DM Sans Variable',system-ui,sans-serif; background:#f3f8f7; min-height:85vh; overflow-wrap:anywhere }
+.fd header,.fd-line,.fd form,.fd h2,.fd button {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fd header {justify-content:space-between; background:linear-gradient(115deg,#093e41,#09735e); color:white; border-radius:18px; padding:24px; margin-bottom:18px}
+.fd header small {letter-spacing:.16em; color:#abf3d9;font-weight:700}
+.fd h1 {font-size:30px;font-weight:700;letter-spacing:-1px}
+.fd h2 {font-size:19px;font-weight:700;margin-right:auto}
+.fd p {color:#496769;margin:10px 0}
+.fd [role=status]:not(:empty), .fd [role=alert] {background:#fff4d4;padding:12px;color:#704400;border-radius:10px}
+.fd section {border:1px solid #d9e9e5;background:white; padding:20px;border-radius:16px;margin-top:16px}
+.fd fieldset {min-width:0}
+.fd input:not([type=checkbox]),.fd select,.fd button {max-width:100%;min-width:0;border:1px solid #c8ded7;border-radius:9px;background:white;padding:9px 12px;font:inherit;color:#164947}
+.fd button {background:#087565;color:white;border-color:transparent;cursor:pointer;font-weight:600;font-size:14px}
+.fd header button,.fd-line button {background:#e2f6ee;color:#075b4a}
+.fd button:hover {background:#0a5148;color:white}
+.fd button:disabled {opacity:.55;cursor:wait}
+.fd-line {padding:12px 0}
+.fd-line+.fd-line {border-top:1px solid #e6eeec}
+.fd-line strong {min-width:120px}
+.fd-line span {font-size:13px;color:#466863;margin-right:auto}
+.fd time {font-weight:600;font-variant-numeric:tabular-nums}
+.fd input[type=number] {width:75px}
+.fd input[type=checkbox] {accent-color:#06705e}
+@media(max-width:600px){.fd section{padding:12px}.fd form input:not([type=checkbox],[type=number]),.fd form select{width:100%}.fd-line strong{min-width:45%}}
+.fd .walk-in {border-top:4px solid #087565;background:linear-gradient(120deg,#fff,#edfcf5)}
+.fd .walk-in h3 {font-size:16px;font-weight:650;margin-top:18px}
+.fd .walk-in .discard {background:transparent;color:#9b3535;border-color:#eac6c6}
+.fd .walk-in label {max-width:285px;font-size:14px}
+.fd .walk-in input[type=checkbox] {vertical-align:middle}

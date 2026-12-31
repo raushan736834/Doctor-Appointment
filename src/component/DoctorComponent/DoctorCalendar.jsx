@@ -1,3 +1,5 @@
+import Shimmer from "../Shimmer/Shimmer";
+import { useRescheduleWindow, withinWindow } from "./useRescheduleWindow";
 import {useState,useRef} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {useSearchParams} from "react-router-dom";
@@ -22,6 +24,7 @@ function useRange(start,days){
 }
 
 function Patient({visit,board,busy,change}){
+  const allowed=useRescheduleWindow([visit]);
   const api=useApiService();
   const {data,isError}=useQuery({
     queryKey:["doctorSchedule","details",visit.id,visit.slotId],
@@ -34,12 +37,12 @@ function Patient({visit,board,busy,change}){
       {data&&[["Patient phone",data.phone],["Patient email",data.email],["Payment status",data.payment]].map(([name,value])=>
         <div key={name}><dt>{name}</dt><dd>{value||"Not provided"}</dd></div>)}
     </dl>
-    {isError?<p role="alert">Unable to load patient information.</p>:!data?<p>Loading patient details…</p>:<>
+    {isError?<p role="alert">Unable to load patient information.</p>:!data?<Shimmer variant="profile" label="Loading patient details…"/>:<>
       <p><strong>Previous visits with you</strong></p>
       {data.history.length?data.history.map(h=><p key={h.date+h.time}>{dateLabel(h.date)} · {time(h.time)}</p>):<p>No matching completed visits.</p>}
     </>}
     {movable(visit,board)&&<div className="hc-actions">
-      <button disabled={busy} onClick={()=>change("move")}>Reschedule</button>
+      {allowed(visit)&&<button disabled={busy} onClick={()=>change("move")}>Reschedule</button>}
       <button disabled={busy} onClick={()=>change("cancel")}>Cancel visit</button>
     </div>}
   </>;
@@ -50,7 +53,7 @@ function ChangeDialog({visit,board,action,drop,close,done}){
   const moving=action==="move";
   const [day,setDay]=useState(drop?.date||visit.date);
   const [id,select]=useState(drop?.id||"");
-  const [agree,setAgree]=useState(false);
+
   const [reason,setReason]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,say]=useState("");
@@ -61,17 +64,18 @@ function ChangeDialog({visit,board,action,drop,close,done}){
   });
   const slots=(q.data?.slots||[]).filter(s=>!s.unavailable&&s.date===day);
   const target=slots.find(s=>s.id===id);
-  const valid=moving?target&&agree&&!q.isFetching:reason.trim();
+  const allowed=useRescheduleWindow([visit]);
+  const valid=moving?allowed(visit)&&target&&!q.isFetching:reason.trim();
   async function submit(e){
     e.preventDefault();
-    if(!valid||busy)return;
+    if(!valid||busy||(moving&&!withinWindow(visit)))return;
     setBusy(true);
     try{
       const result=await api.post(root+"/"+visit.id+"/"+action,{
-        slotId:visit.slotId,target:target?.id,confirmed:true,agreed:agree,reason:reason.trim()
+        slotId:visit.slotId,target:target?.id,confirmed:true,reason:reason.trim()
       });
       if(!result?.success)throw Error();
-      done(moving?"Appointment rescheduled.":result.data==="CANCEL_PENDING"?"Cancellation pending refund processing.":"Appointment cancelled.",target?.date);
+      done(moving?"Request sent. The current appointment stays booked until the patient accepts.":result.data==="CANCEL_PENDING"?"Cancellation pending refund processing.":"Appointment cancelled.",visit.date);
     }catch{
       say("Unable to confirm this change. Close and review the updated calendar before trying again.");
     }finally{
@@ -84,21 +88,22 @@ function ChangeDialog({visit,board,action,drop,close,done}){
       <h2>{moving?"Reschedule visit":"Cancel visit"}</h2>
       <p><strong>{visit.name}</strong><br/>{dateLabel(visit.date)} · {time(visit.time)}</p>
       {moving?<>
-        <label>New date<input type="date" min={board.today} value={day} onChange={e=>{setDay(e.target.value);select("");setAgree(false)}}/></label>
-        <label>New time<select value={target?.id||""} onChange={e=>{select(e.target.value);setAgree(false)}}>
+        <label>New date<input type="date" min={board.today} value={day} onChange={e=>{setDay(e.target.value);select("");}}/></label>
+        <label>New time<select value={target?.id||""} onChange={e=>{select(e.target.value);}}>
           <option value="">Select an open time</option>
           {slots.map(s=><option key={s.id} value={s.id}>{time(s.time)}</option>)}
         </select></label>
-        {q.isError?<p role="alert">Could not load available times.</p>:q.isFetching?<p>Checking openings…</p>:day&&!slots.length?<p>No open times on this day.</p>:null}
-        {target&&<label className="hc-agree"><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/> The patient agreed to {dateLabel(day)} at {time(target.time)} ({board.zone}).</label>}
+        {q.isError?<p role="alert">Could not load available times.</p>:q.isFetching?<Shimmer variant="slots" label="Checking openings…"/>:day&&!slots.length?<p>No open times on this day.</p>:null}
+        {target&&<p className="hc-agree">Propose {dateLabel(day)} at {time(target.time)} ({board.zone}). The patient must accept before the booking changes.</p>}
       </>:<>
         <label>Reason for cancellation<textarea maxLength={200} required value={reason} onChange={e=>setReason(e.target.value)}/></label>
         <p>This will cancel the visit and initiate any eligible refund.</p>
       </>}
+      {moving&&!allowed(visit)&&<p role="alert">The three-hour rescheduling window has closed.</p>}
       {error&&<p role="alert">{error}</p>}
       <div className="hc-actions">
         <button type="button" disabled={busy} onClick={close}>Go back</button>
-        <button disabled={!valid||busy||!!error}>{busy?"Saving…":moving?"Confirm new time":"Confirm cancellation"}</button>
+        <button disabled={!valid||busy||!!error}>{busy?"Saving…":moving?"Send request to patient":"Confirm cancellation"}</button>
       </div>
     </form>
   </Modal>
@@ -106,6 +111,7 @@ function ChangeDialog({visit,board,action,drop,close,done}){
 
 function CalendarGrid({mode,dates,day,board,go,open,move}){
   const drag=useRef(null);
+  const allowed=useRescheduleWindow(board.visits);
   const month=mode==="Month",agenda=mode==="Agenda";
   const grouped=new Map(dates.map(d=>[d,[]]));
   for(const v of board.visits)grouped.get(v.date)?.push({...v,visit:true});
@@ -119,8 +125,8 @@ function CalendarGrid({mode,dates,day,board,go,open,move}){
     return <>
       {items.map(r=>r.visit?
         <button key={r.id} className={"hc-event "+colors[status(r)]}
-          draggable={!month&&!agenda&&movable(r,board)}
-          onDragStart={e=>{drag.current=r;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","Clinic visit")}}
+          draggable={!month&&!agenda&&movable(r,board)&&allowed(r)}
+          onDragStart={e=>{if(!withinWindow(r)){e.preventDefault();return;}drag.current=r;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","Clinic visit")}}
           onDragEnd={()=>drag.current=null} onClick={()=>open(r)}
           title={time(r.time)+" · "+r.name+" · "+label(r)}>
           <span>{time(r.time)} · {label(r)}</span><strong>{r.name||"Patient"}</strong>
@@ -129,7 +135,7 @@ function CalendarGrid({mode,dates,day,board,go,open,move}){
         <div className="hc-opening" key={r.id}
           onDragOver={e=>{if(drag.current){e.preventDefault();e.currentTarget.classList.add("hc-over")}}}
           onDragLeave={e=>e.currentTarget.classList.remove("hc-over")}
-          onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove("hc-over");if(drag.current)move(drag.current,r);drag.current=null}}>
+          onDrop={e=>{e.preventDefault();e.currentTarget.classList.remove("hc-over");if(withinWindow(drag.current))move(drag.current,r);drag.current=null}}>
           {time(r.time)} · Open
         </div>)}
       {month&&visits.length>3&&<button className="hc-more" onClick={()=>go(d,"Day")}>+{visits.length-3} more</button>}
@@ -160,7 +166,7 @@ export default function DoctorCalendar(){
   function go(date,view=mode){
     show(null);say("");setParams({date,view});
   }
-  if(!day||!board)return <div className="dw-home">{clock.isError||range.isError?<button onClick={()=>{setParams({});clock.refetch();range.refetch()}}>Calendar unavailable · Retry today</button>:"Loading calendar…"}</div>;
+  if(!day||!board)return <div className="dw-home">{clock.isError||range.isError?<button onClick={()=>{setParams({});clock.refetch();range.refetch()}}>Calendar unavailable · Retry today</button>:<Shimmer variant="table" label="Loading calendar…"/>}</div>;
   const visit=board.visits.find(v=>v.id===selected?.id&&v.slotId===selected?.slotId);
   const title=mode==="Month"?dateLabel(day,{month:"long",year:"numeric"}):mode==="Day"?dateLabel(day):short(day===span.start?day:span.start)+" – "+dateLabel(span.dates.at(-1));
   return <div className="dw-home hc">

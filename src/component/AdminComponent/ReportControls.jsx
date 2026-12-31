@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 
@@ -37,7 +38,7 @@ function Heading({ title, request }) {
       {request.error ? (
         <p role="alert">Could not load records. Please refresh.</p>
       ) : (
-        !request.data && <p role="status">Loading records…</p>
+        !request.data && <Shimmer variant="table" label="Loading records…"/>
       )}
     </>
   );

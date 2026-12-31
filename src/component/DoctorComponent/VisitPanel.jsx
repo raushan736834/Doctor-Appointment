@@ -4,10 +4,15 @@ import { useApiService } from "../../hooks/useAuthWithAxios";
 import { invalidateVisits } from "../../query/client";
 import { Modal, Initials, Badge, time, dateLabel, active } from "./DoctorUI";
 import { ArrowRight, Clock3 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export const root = "/appointment/doctor/workspace";
-const actions = { ENQUEUE:"Add to waiting", SKIP:"Skip temporarily", RETURN:"Return to queue", NO_SHOW_VISIT:"Mark no-show",  CHECK_IN: "Check in", START: "Start consultation", COMPLETE: "Complete consultation" };
+const actions = { ENQUEUE:"Add to waiting", SKIP:"Skip temporarily", RETURN:"Return to queue", NO_SHOW_VISIT:"Mark no-show",  CHECK_IN: "Check in", START: "Start consultation", COMPLETE: "Open consultation" };
+export function canMarkMissed(v,board){
+  if(!active(v)||v.started||v.pending||v.date!==board.today||!["SCHEDULED","SKIPPED","CALLED"].includes(v.phase))return false;
+  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5))+Number(t.slice(6,8)||0)/60;
+  return minutes(board.now)>=minutes(v.time)+(board.graceMinutes??15);
+}
 function command(v, board) {
   if (!active(v) || v.pending) return [];
   if (v.started) return ["COMPLETE"];
@@ -60,6 +65,7 @@ export function Next({ v, board, open }) {
 }
 
 export default function VisitPanel({ v, close, board, refresh, extra }) {
+  const navigate=useNavigate();
   const api = useApiService(),
     client = useQueryClient();
   const [busy, setBusy] = useState(false),
@@ -70,9 +76,10 @@ export default function VisitPanel({ v, close, board, refresh, extra }) {
     if (!action || busy) return;
     setBusy(true);
     try {
-      const response = await api.post(root + "/" + v.id + "/" + action, { slotId: v.slotId });
+      const response = await api.post(root + "/" + v.id + "/" + action, action==="NO_SHOW_VISIT"?{slotId:v.slotId,phase:v.phase}:{slotId:v.slotId});
       if (!response?.success) throw Error();
       close();
+      if(action==="START")navigate("/doctor/consultations/"+v.id);
     } catch (e) {
       setError(
         e.status === 409
@@ -124,12 +131,14 @@ export default function VisitPanel({ v, close, board, refresh, extra }) {
       </dl>
       {extra?.(busy)}
       {v.pending && <p>Cancellation awaiting administrator approval.</p>}
-      {active(v)&&!v.pending&&v.date===board.today&&<div className="queue-options">
+      {active(v)&&!v.started&&!v.pending&&v.date===board.today&&<div className="queue-options">
         {["WAITING","CHECKED_IN","CALLED"].includes(v.phase)&&<button disabled={busy} onClick={()=>save("SKIP")}>Skip temporarily</button>}
-        {["SCHEDULED","SKIPPED","CALLED"].includes(v.phase)&&v.time<=board.now&&<button disabled={busy} onClick={()=>window.confirm("Mark this patient as a no-show?")&&save("NO_SHOW_VISIT")}>Mark no-show</button>}
+        {canMarkMissed(v,board)&&<button disabled={busy} onClick={()=>window.confirm(v.arrival?"Confirm this patient left before consultation?":"Confirm this patient did not arrive?")&&save("NO_SHOW_VISIT")}>Mark no-show</button>}
       </div>}
+      {v.phase==="NO_SHOW" && <Link to="/doctor/attendance">Review or correct no-show</Link>}
       {hint && <p>{hint}</p>}
-      {action && (
+      {v.started&&!v.pending&&(active(v)||v.status==="COMPLETED")&&<Link className="dw-primary" to={"/doctor/consultations/"+v.id}>{v.status==="COMPLETED"?"View signed record":"Open consultation"}</Link>}
+      {action && action!=="COMPLETE" && (
         <div className="dw-confirm">
           <b>{actions[action]}?</b>
           <p>
@@ -139,7 +148,7 @@ export default function VisitPanel({ v, close, board, refresh, extra }) {
                 ? "Include this patient in the waiting queue."
               : action === "START"
                 ? "This starts the visit and prevents cancellation and rescheduling."
-                : "Confirm the consultation is finished. This closes the appointment."}
+                : "Confirm this queue change."}
           </p>
           <button disabled={busy || !!error} className="dw-primary" onClick={save}>
             {busy ? "Saving…" : "Confirm " + actions[action].toLowerCase()}

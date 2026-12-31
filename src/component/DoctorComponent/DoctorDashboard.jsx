@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import Availability from "./Availability";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +11,6 @@ import {
   RefreshCw,
   Search,
   Clock3,
-  Star,
   CalendarCheck,
   FileText,
 } from "lucide-react";
@@ -83,16 +83,7 @@ function Schedule({ rows, open, dates = false, empty = "No matching appointments
   );
 }
 function Loading() {
-  return (
-    <div className="dw-loading" role="status" aria-label="Loading workspace">
-      <div />
-      <div />
-      <div />
-      <div />
-      <div />
-      <div />
-    </div>
-  );
+  return <Shimmer variant="dashboard" label="Loading workspace"/>;
 }
 function Failure({ retry }) {
   return (
@@ -106,55 +97,22 @@ function Records({ mode, open, initial }) {
   const [page, setPage] = useState(0),
     [q, filter] = useState(initial);
   const api = useApiService();
-  const reviews = mode === "reviews",
-    draft = mode === "prescriptions";
-  const [patient, select] = useState(null),
-    [notes, edit] = useState("");
+  const prescriptions = mode === "prescriptions";
   const request = useQuery({
     queryKey: ["doctorSchedule", mode, q, page],
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const result = reviews
-        ? await api.get(root + "/reviews", { page }, { signal })
-        : await api.post(root + "/patients", { page, q }, { signal });
+      const result = await api.post(root + "/patients", prescriptions ? { page, q, signedOnly: true } : { page, q }, { signal });
       return result.data;
     },
   });
   const data = request.data;
-  if (patient)
-    return (
-      <section className="dw-panel dw-draft">
-        <h2>Prescription worksheet</h2>
-        <strong>
-          {patient.name} · {dateLabel(patient.date)}
-        </strong>
-        <p>Private draft only. Nothing is saved, signed or sent. Leaving this page clears the draft.</p>
-        <label>
-          Draft instructions
-          <textarea value={notes} onChange={(e) => edit(e.target.value)} />
-        </label>
-        <button
-          className="dw-primary"
-          onClick={() => {
-            select(null);
-            edit("");
-          }}
-        >
-          Discard draft
-        </button>
-      </section>
-    );
   return (
     <section className="dw-panel">
       <div className="dw-head">
-        <h2>{reviews ? "Patient reviews" : draft ? "Prescription drafts" : "Patient visits"}</h2>
+        <h2>{prescriptions ? "Prescriptions" : "Patient visits"}</h2>
       </div>
-      {draft && (
-        <p>
-          Choose a completed or ongoing visit for a temporary worksheet. This does not issue a prescription.
-        </p>
-      )}
-      {!reviews && (
+      {prescriptions && <p>Choose a completed consultation to issue or review a prescription.</p>}
         <form
           className="dw-search"
           onSubmit={(e) => {
@@ -174,40 +132,20 @@ function Records({ mode, open, initial }) {
             <Search size={16} /> Search
           </button>
         </form>
-      )}
       {request.isError ? (
         <Failure retry={() => request.refetch()} />
       ) : !data ? (
         <Loading />
       ) : (
         <>
-          {reviews ? (
-            data.rows.length ? (
-              data.rows.map((r, i) => (
-                <article key={i}>
-                  <b>
-                    <Star size={16} /> {r.stars} / 5
-                  </b>{" "}
-                  · {r.date?.slice(0, 10)}
-                  <p>{r.comment}</p>
-                </article>
-              ))
-            ) : (
-              <p>No reviews yet.</p>
-            )
-          ) : draft ? (
+          {prescriptions ? (
             <>
-              {!data.rows.length && <p>No visits found.</p>}
-              {data.rows.map((v) => (
-                <button
-                  key={v.id}
-                  className="dw-draftline"
-                  onClick={() => select(v)}
-                  disabled={!v.started && v.status !== "COMPLETED"}
-                >
+              {!data.rows.length && <p>No completed consultations on this page.</p>}
+              {data.rows.map(v => (
+                <Link key={v.id} className="dw-draftline" to={"/doctor/consultations/" + v.id + "?prescription=1"}>
                   <FileText size={18} />
                   {v.name} · {dateLabel(v.date)} <Badge v={v} />
-                </button>
+                </Link>
               ))}
             </>
           ) : (
@@ -222,14 +160,14 @@ function Records({ mode, open, initial }) {
 
 export default function DoctorDashboard({ mode = "dashboard" }) {
   const api = useApiService();
-  const { name, connected } = useOutletContext();
+  const { name, connected, patientSearch } = useOutletContext();
   const location = useLocation();
   const [params, update] = useSearchParams();
   const viewDate = params.get("date") || "",
     days = [7, 14, 30].includes(+params.get("days")) ? +params.get("days") : 7;
   const [filter, setFilter] = useState("All"),
     [page, setPage] = useState(0),
-    [selected, open] = useState(null);
+    [selected, open] = useState(() => mode==="queue" && location.state?.visitId ? {id:location.state.visitId} : null);
   const request = useQuery({
     queryKey: ["doctorSchedule", "workspace", viewDate, days],
     queryFn: async ({ signal }) =>
@@ -267,6 +205,7 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
   const current = date === today,
     home = mode === "dashboard",
     hour = +board.now.slice(0, 2);
+  const detail = mode==="queue" ? visits.find(row=>row.id===selected?.id) : selected;
   const queue = visits
     .filter((v) => active(v) && !v.pending && v.arrival && !["SKIPPED","NO_SHOW"].includes(v.phase))
     .sort((a, b) => Number(b.phase==="CALLED") - Number(a.phase==="CALLED") || Number(!!b.started) - Number(!!a.started) || a.arrival - b.arrival);
@@ -369,6 +308,10 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
       {home && (
         <>
           <Stats board={board} filter={filter} select={choose} />
+          {visits.some(v=>state(v)==="No-show") && <div className="dw-note">
+            <button onClick={()=>choose("No-show")}>{visits.filter(v=>state(v)==="No-show").length} missed · Filter schedule</button>
+            {" · "}<Link to="/doctor/attendance">Manage no-shows</Link>
+          </div>}
           <div className="dw-grid">
             <div className="dw-stack">
               <Next v={next} board={board} open={open} />
@@ -392,23 +335,11 @@ export default function DoctorDashboard({ mode = "dashboard" }) {
         <div className="dw-head"><h2>Clinic availability</h2>{dayPicker}</div>
         <Availability board={board}/>
       </>}
-      {mode === "earnings" && (
-        <>
-          <div className="dw-head">
-            <h2>Period ending {dateLabel(date)}</h2>
-            {dayPicker}
-          </div>
-          <div className="dw-grid">
-            <Earnings board={board} full />
-            <Trends board={board} days={days} setDays={setDays} pick={pick} />
-          </div>
-        </>
+      {["patients", "prescriptions"].includes(mode) && (
+        <Records key={location.key} mode={mode} initial={mode==="patients"?patientSearch||"":""} open={open} />
       )}
-      {["patients", "reviews", "prescriptions"].includes(mode) && (
-        <Records key={location.key} mode={mode} initial={location.state?.search || ""} open={open} />
-      )}
-      {selected && (
-        <VisitPanel v={selected} board={board} close={() => open(null)} refresh={() => request.refetch()} />
+      {detail && (
+        <VisitPanel key={detail.id+"-"+detail.phase} v={detail} board={board} close={() => open(null)} refresh={() => request.refetch()} />
       )}
     </div>
   );

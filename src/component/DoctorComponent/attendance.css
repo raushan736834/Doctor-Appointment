@@ -1,0 +1,24 @@
+.attend{max-width:1100px;margin:auto;color:#143939}
+.attend :is(header,form,article,footer){display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.attend header{justify-content:space-between}
+.attend h1{font-size:clamp(24px,3vw,32px);font-weight:750;letter-spacing:-.04em}
+.attend h2{font-size:21px;font-weight:700}
+.attend p,.attend small{display:block;color:#506d6d;margin:6px 0;overflow-wrap:anywhere}
+.attend form{margin:22px 0;align-items:end}
+.attend label{font-size:13px;font-weight:600}
+.attend input,.attend button:not(.dw-x){display:flex;align-items:center;gap:8px;background:white;border:1px solid #d3e6e2;border-radius:11px;color:#08675c;padding:10px 15px;font-size:14px;font-weight:600;cursor:pointer}
+.attend input{margin-top:6px}
+.attend .att-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+.attend .att-tabs button{justify-content:space-between;flex-wrap:wrap;min-width:0;padding:18px}
+.att-tabs strong{font-size:26px}
+.attend button:is([aria-pressed=true],:hover):not(.dw-x),.attend form button:not(.dw-x){background:#08675c;color:white}
+.attend button:disabled{opacity:.55}
+.attend section{padding:18px 22px;background:white;border:1px solid #dfece8;border-radius:18px}
+.attend article,.attend footer{border-top:1px solid #e6eeeb;padding:16px 0;margin-top:12px}
+.attend article div{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+.attend footer{justify-content:center}
+.attend [role=status]{color:#075b53;background:#e0f7ec;padding:12px;border-radius:10px}
+.attend [role=alert]{color:#953a13}
+.attend dialog button:not(.dw-x){display:inline-flex;margin:12px 8px 0 0}
+.dw-badge.No-show{background:#ffedd5;color:#9a3412}
+@media(max-width:650px){.attend .att-tabs{grid-template-columns:1fr;gap:6px}.attend .att-tabs button{padding:8px 14px}.attend article div{flex-basis:60%}}

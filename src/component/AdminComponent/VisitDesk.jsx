@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, CircleDollarSign, X, History, Ban, Check } from "lucide-react";
@@ -108,7 +109,7 @@ export default function VisitDesk({ ids, close, done }) {
       {detail.isError ? (
         <p role="alert">Could not load visits. Close and try again.</p>
       ) : !detail.data ? (
-        <p role="status">Loading visits…</p>
+        <Shimmer variant="table" label="Loading visits…"/>
       ) : (
         <VisitForm visits={detail.data} scope={scope} save={save} busy={busy || !!error} />
       )}
@@ -128,7 +129,7 @@ function VisitForm({ visits, scope, save, busy }) {
   const [date, setDate] = useState(v.date);
   const [target, setTarget] = useState("");
   const [reason, setReason] = useState("");
-  const [consent, setConsent] = useState(false);
+  const [confirmRequest, setConfirmRequest] = useState(false);
   const slots = useQuery({
     queryKey: ["admin", "desk-times", v.id, date],
     enabled: action === "MOVE" && !!date,
@@ -185,9 +186,9 @@ function VisitForm({ visits, scope, save, busy }) {
     }
     save(
       v.id + "/change",
-      { action, reason: note, visit: snapshot(v), ...(action === "MOVE" ? { target, consent } : {}) },
+      { action, reason: note, visit: snapshot(v), ...(action === "MOVE" ? { target, confirmRequest } : {}) },
       {
-        MOVE: "Appointment rescheduled.",
+        MOVE: "Request sent. Awaiting patient approval.",
         REQUEST: "Request sent for full administrator approval.",
         DECLINE: "Cancellation request declined.",
       }[action] || (p ? "Cancellation accepted. Full refund queued." : "Appointment cancelled."),
@@ -203,7 +204,7 @@ function VisitForm({ visits, scope, save, busy }) {
         onClick={() => {
           choose(key);
           setReason("");
-          setConsent(false);
+          setConfirmRequest(false);
           setTarget("");
         }}
       >
@@ -339,10 +340,10 @@ function VisitForm({ visits, scope, save, busy }) {
                 <input
                   type="checkbox"
                   required
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
+                  checked={confirmRequest}
+                  onChange={(e) => setConfirmRequest(e.target.checked)}
                 />{" "}
-                The patient agreed to this date and time.
+                Send this proposal to the patient. The visit stays booked until they accept.
               </label>
             </>
           ) : action === "REQUEST" ? (
@@ -374,10 +375,11 @@ function VisitForm({ visits, scope, save, busy }) {
             disabled={
               busy ||
               !reason.trim() ||
-              (action === "MOVE" && (!consent || !slots.data?.some((s) => s.id === target)))
+              (action === "MOVE" && (!confirmRequest || !slots.data?.some((s) => s.id === target)))
             }
           >
             {{
+              MOVE: "Send reschedule request",
               APPROVE: "Approve and queue refund",
               DECLINE: "Confirm decline",
               CANCEL: "Confirm cancellation",

@@ -1,3 +1,4 @@
+import { useRescheduleWindow, withinWindow } from "./useRescheduleWindow";
 import { useState, useEffect, useRef } from "react";
 import { Edit3, Loader2, X } from 'lucide-react';
 import { useToast } from "@chakra-ui/react";
@@ -6,6 +7,9 @@ import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
 const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, rescheduledBy }) => {
   const [newData, setNewData] = useState({ id: "", slotId: "", slotTime: "", slotDate: "", displayTime: "" });
   
+  const staff=rescheduledBy==="DOCTOR";
+  const allowed=useRescheduleWindow(staff?[selectedAppointment]:[]);
+  const closed=staff && !allowed(selectedAppointment);
   const {user} = useAuthWithAxios();
   const doctorId = user?.doctorId || selectedAppointment?.doctorId;
   
@@ -40,6 +44,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
 
   const handleRescheduleApi = (selection) => {
     if (isLoading) return;
+    if(staff){setNewData({...selection,id:selection?.appointmentId});return;}
     const request = ++version.current;
     setNewData({});
     setLocking(true);
@@ -64,6 +69,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
 
   const confirmRescheduleAppointment = async () => {
     
+    if (staff && !withinWindow(selectedAppointment)) return;
     if (!newData.slotId) {
       alert("Please select a time slot");
       return;
@@ -82,7 +88,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
         previousSlotIdRef.current = null;
         toast({
           position: "top-right",
-          title: "Appointment Reschedule successfully",
+          title: response.data==="PENDING_PATIENT"?"Request sent. Awaiting patient approval.":"Appointment rescheduled",
           status: "success",
           duration: 1000,
           isClosable: true,
@@ -98,7 +104,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
         };
         
         if (onRescheduleSuccess) {
-          await onRescheduleSuccess(updatedAppointment);
+          await onRescheduleSuccess(response.data==="PENDING_PATIENT"?selectedAppointment:updatedAppointment);
         }
         onClose();
       }
@@ -121,10 +127,10 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
               </div>
               <div>
                 <h3 className="text-2xl font-bold text-white">
-                  Reschedule Appointment
+                  {staff?"Propose a new time":"Reschedule Appointment"}
                 </h3>
                 <p className="text-blue-100 mt-1">
-                  with Dr. {selectedAppointment?.doctorName} 
+                  {staff?"The current time stays booked until the patient accepts.":"with Dr. "+selectedAppointment?.doctorName} 
                 </p>
               </div>
             </div>
@@ -149,7 +155,7 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
             </p>
           </div>
 
-          {/* New Appointment Selection */}
+          {closed && <p role="alert">The three-hour rescheduling window has closed. Your original booking is unchanged.</p>}
          
           <div className="bg-gray-50 rounded-xl p-4">
             <h4 className="text-lg font-semibold text-gray-800 mb-4">Select New Date & Time</h4>
@@ -173,16 +179,16 @@ const RescheduleModal = ({ selectedAppointment, onClose, onRescheduleSuccess, re
             </button>
             <button
               onClick={confirmRescheduleAppointment}
-              disabled={isLoading || locking || !newData.slotId}
+              disabled={closed || isLoading || locking || !newData.slotId}
               className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl font-medium shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
             >
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Rescheduling...
+                  {staff?"Sending request…":"Rescheduling…"}
                 </>
               ) : (
-                'Confirm Reschedule'
+                staff?'Send request to patient':'Confirm Reschedule'
               )}
             </button>
           </div>

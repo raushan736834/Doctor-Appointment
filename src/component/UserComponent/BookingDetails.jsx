@@ -1,3 +1,5 @@
+import Shimmer from "../Shimmer/Shimmer";
+import RescheduleRequests from "./RescheduleRequests";
 import PaymentHistory from "./PaymentHistory";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateVisits } from "../../query/client";
@@ -6,9 +8,12 @@ import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
 import RescheduleModal from "../DoctorComponent/RescheduleModal";
 import { cancelAppointment } from "../../constants/Method";
 import { useToast } from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Wallet, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import VisitArtwork from "./VisitArtwork";
+import "./BookingDetails.css";
 import { ROLES } from "../../constants/slots";
-import UpcomingBookings from "./UpcomingBookings";
+
 import BookingHistory from "./BookingHistory";
 import CancelBookingDialog from "./CancelBookingDialog";
 import AppointmentReviewDialog from "./AppointmentReviewDialog";
@@ -20,7 +25,7 @@ const BookedAppointments = () => {
   const [payments, togglePayments] = useState(false);
   const toast = useToast();
   const api = useApiService();
-  const navigate = useNavigate();
+  const [checking, setChecking] = useState(null);
   const tickets=useQuery({
     queryKey:["bookings","queue",email],
     enabled:!!email,
@@ -44,8 +49,9 @@ const BookedAppointments = () => {
 
   const [page, setPage] = useState(1);
   const client = useQueryClient();
-  const { data, isError, refetch } = useQuery({
-    queryKey: ["bookings", activeTab, page - 1, 6],
+  const { data, isError, refetch, isFetching } = useQuery({
+    queryKey: ["bookings", email, activeTab, page - 1, 6],
+    staleTime: 0,
     queryFn: async () => {
       const result = await api.get("/appointment/user/appointments", {
         filter: activeTab,
@@ -63,22 +69,9 @@ const BookedAppointments = () => {
     if (data && page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
   }, [page, data]);
 
-  const getStatusStyle = (status) => {
-    switch (status) {
-      case "BOOKED":
-        return "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25";
-      case "RESCHEDULED":
-        return "bg-gradient-to-r from-blue-500 to-cyan-500 text-white shadow-lg shadow-blue-500/25";
-      case "CANCELLED":
-        return "bg-gradient-to-r from-red-500 to-pink-500 text-white shadow-lg shadow-red-500/25";
-      case "COMPLETED":
-        return "bg-gradient-to-r from-purple-500 to-indigo-500 text-white shadow-lg shadow-purple-500/25";
-      default:
-        return "bg-gradient-to-r from-gray-500 to-slate-500 text-white shadow-lg shadow-gray-500/25";
-    }
-  };
-
   const handleCancel = async (appointment) => {
+    if (checking) return;
+    setChecking(appointment.appointmentId);
     try {
       const policy = await api.get(
         `/appointment/user/appointments/${appointment.appointmentId}/cancellation-policy`,
@@ -90,13 +83,15 @@ const BookedAppointments = () => {
     } catch {
       toast({ status: "error", title: "Could not check cancellation eligibility." });
       return;
+    } finally {
+      setChecking(null);
     }
     setSelectedAppointment(appointment);
     setShowCancelModal(true);
   };
 
   const handleConfirmCancel = async () => {
-    if (!selectedAppointment) return;
+    if (!selectedAppointment || isLoading) return;
 
     await cancelAppointment(
       selectedAppointment,
@@ -147,11 +142,13 @@ const BookedAppointments = () => {
         rating: reviewData.rating,
         review: reviewData.review || null,
         anonymous: reviewData.anonymous || false,
+        publishComment: !!reviewData.publishComment,
       };
 
       const response = await api.post("/api/ratings", ratingPayload);
 
       if (response?.success || typeof response === "string") {
+        client.invalidateQueries({queryKey: ["directory"]});
         fetchAllAppointments();
         toast({
           position: "top-center",
@@ -179,45 +176,32 @@ const BookedAppointments = () => {
     }
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const getDaysUntil = (dateString) => {
-    const today = new Date();
-    const appointmentDate = new Date(dateString);
-    const diffTime = appointmentDate - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return "Today";
-    if (diffDays === 1) return "Tomorrow";
-    if (diffDays > 0) return `In ${diffDays} days`;
-    return "Past";
-  };
-
-  const totalAppointmentsCount = current?.totalElements ?? "–";
+  const filters = { ALL:"All", ACTIVE:"Upcoming", PAST:"Past", COMPLETED:"Completed", CANCELLED:"Cancelled", NO_SHOW:"Missed", EXPIRED:"Expired" };
+  const choose = filter => { setPage(1); setActiveTab(filter); };
   const pages = current?.totalPages || 0;
-  const pagination = pages > 1 && (
-    <nav className="flex items-center justify-center gap-4 py-6" aria-label="Appointments">
-      <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-        Previous
-      </button>
-      <span>
-        Page {page} of {pages}
-      </span>
-      <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
-        Next
-      </button>
-    </nav>
-  );
+  const changePage = next => {
+    setPage(next);
+    document.getElementById("bk-filters")?.scrollIntoView?.({block:"start"});
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100">
+    <div className="bk-page">
+      <div className="bk-wrap">
+        <header className="bk-hero">
+          <div>
+            <h1>My Appointments</h1>
+            <p>Manage upcoming visits and access your care history.</p>
+            <div className="bk-tools">
+              {!suspended && <Link className="bk-btn bk-primary" to="/"><Search size={18}/>Find a doctor</Link>}
+              <button className="bk-btn" aria-expanded={payments} onClick={()=>togglePayments(!payments)}>
+                <Wallet size={17}/>Online payments
+              </button>
+            </div>
+          </div>
+          <VisitArtwork/>
+        </header>
+        {payments && <PaymentHistory key={email}/>}
+        {!suspended&&<RescheduleRequests email={email}/>}
       {tickets.data?.length>0&&<section aria-live="polite" className="mx-auto max-w-7xl px-5 pt-5">
         {tickets.data.map(t=><div key={t.id} className="mb-2 rounded-2xl bg-teal-900 p-5 text-white">
           <strong>Today · {t.time.slice(0,5)} {t.token?" · Token "+String(t.token).padStart(2,"0"):""}</strong>
@@ -226,93 +210,30 @@ const BookedAppointments = () => {
           {tickets.isError&&<small>Updates interrupted. Showing last known status.</small>}
         </div>)}
       </section>}
-      {/* Header */}
-      <div className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10"></div>
-        <div className="relative backdrop-blur-xl bg-white/70 border-b border-white/20">
-          <div className="max-w-7xl mx-auto px-4 md:px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-gray-900 via-blue-800 to-purple-800 bg-clip-text text-transparent mb-2 leading-[1.2] pb-2">
-                  My Appointments
-                </h1>
-                <p className="text-lg text-gray-600">Manage your healthcare journey with ease</p>
-              </div>
-              <div className="hidden md:flex items-center space-x-4">
-                <div className="text-right">
-                  <div className="text-2xl font-bold text-gray-800">{totalAppointmentsCount}</div>
-                  <div className="text-sm text-gray-500">Matching appointments</div>
-                </div>
-              </div>
-            </div>
-          </div>
+
+        <div className="bk-filters" id="bk-filters" role="group" aria-label="Filter appointments">
+          {Object.entries(filters).map(([key,label])=>
+            <button key={key} aria-pressed={activeTab===key} onClick={()=>choose(key)}>{label}</button>)}
         </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-4">
-        <div className="flex flex-wrap gap-2 my-6">
-          {["ALL", "ACTIVE", "PAST", "COMPLETED", "CANCELLED", "EXPIRED"].map((filter) => (
-            <button
-              key={filter}
-              aria-pressed={activeTab === filter}
-              className="rounded-full px-4 py-2 bg-white aria-pressed:bg-blue-700 aria-pressed:text-white"
-              onClick={() => {
-                setPage(1);
-                setActiveTab(filter);
-              }}
-            >
-              {filter === "ACTIVE" ? "Upcoming" : filter[0] + filter.slice(1).toLowerCase()}
-            </button>
-          ))}
+        <div className="bk-count">
+          <span role="status">{!current ? "Loading appointments…" : isError ? "Appointments unavailable" :
+            (data.totalElements ?? rows.length)+" appointment"+((data.totalElements ?? rows.length)===1?"":"s")}</span>
+          <button disabled={isFetching} onClick={()=>refetch()}><RefreshCw size={14}/> Refresh</button>
         </div>
-        {!current && <p role="status">Loading appointments…</p>}
-        {current?.error && (
-          <p role="alert">
-            Could not load appointments. <button onClick={() => refetch()}>Retry</button>
-          </p>
-        )}
-        <button
-          className="text-indigo-700 underline my-3"
-          aria-expanded={payments}
-          onClick={() => togglePayments(!payments)}
-        >
-          Online payments
-        </button>
-        {payments && <PaymentHistory key={email} />}
-        {activeTab === "ALL" && (
-          <p>Open Upcoming to cancel{suspended ? "" : " or reschedule"} an active appointment.</p>
-        )}
-
-        {/* Upcoming Appointments Section */}
-        {current && !current.error && activeTab === "ACTIVE" && (
-          <UpcomingBookings
-            rows={rows}
-            getStatusStyle={getStatusStyle}
-            getDaysUntil={getDaysUntil}
-            formatDate={formatDate}
-            suspended={suspended}
-            handleReschedule={handleReschedule}
-            handleCancel={handleCancel}
-            pagination={pagination}
-          />
-        )}
-
-        {/* Past Appointments Section */}
-        {current && !current.error && activeTab !== "ACTIVE" && (
-          <BookingHistory
-            rows={rows}
-            getStatusStyle={getStatusStyle}
-            formatDate={formatDate}
-            suspended={suspended}
-            handleReview={handleReview}
-            pagination={pagination}
-          />
-        )}
+        {!current && !isError && <div className="bk-grid" aria-hidden="true">{[1,2,3,4].map(i=><Shimmer key={i} variant="booking" silent panel/>)}</div>}
+        {isError && <div className="bk-empty" role="alert">Could not load appointments. <button className="bk-btn" onClick={()=>refetch()}>Retry</button></div>}
+        {current && !isError && <BookingHistory key={activeTab+page} rows={rows} suspended={suspended}
+          handleCancel={handleCancel} checking={checking} handleReschedule={handleReschedule}
+          handleReview={handleReview} reset={activeTab!=="ALL" ? ()=>choose("ALL") : null}/>}
+        {pages>1 && <nav className="bk-pages" aria-label="Appointments">
+          <button className="bk-btn" disabled={page===1} onClick={()=>changePage(page-1)}><ChevronLeft size={16}/>Previous</button>
+          <span>Page {page} of {pages}</span>
+          <button className="bk-btn" disabled={page>=pages} onClick={()=>changePage(page+1)}>Next<ChevronRight size={16}/></button>
+        </nav>}
       </div>
-
       {/* Cancel Modal */}
       {showCancelModal && (
-        <CancelBookingDialog
+        <CancelBookingDialog busy={isLoading}
           selectedAppointment={selectedAppointment}
           setShowCancelModal={setShowCancelModal}
           handleConfirmCancel={handleConfirmCancel}

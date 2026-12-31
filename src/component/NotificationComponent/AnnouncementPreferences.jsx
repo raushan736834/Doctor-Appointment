@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationAPI as api } from "./NotificationAPI";
 
@@ -30,7 +31,7 @@ export default function AnnouncementPreferences() {
       {pref.isError ? (
         <button onClick={() => pref.refetch()}>Retry loading preferences</button>
       ) : !p ? (
-        <span>Loading…</span>
+        <Shimmer variant="text" label="Loading preferences…"/>
       ) : (
         <fieldset disabled={save.isPending} className="space-y-2">
           {[

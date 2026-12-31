@@ -54,21 +54,21 @@ export const rupees = (p) =>
     maximumFractionDigits: 2,
     minimumFractionDigits: 0,
   }).format(p / 100);
-export const active = (v) => ["BOOKED", "RESCHEDULED"].includes(v.status);
+export const active = (v) => v.phase!=="NO_SHOW" && ["BOOKED", "RESCHEDULED"].includes(v.status);
 export function state(v) {
+  if(v.phase==="NO_SHOW" && ["BOOKED","RESCHEDULED"].includes(v.status))return "No-show";
   if (!active(v))
     return (
       { CANCEL_PENDING: "Cancelling", COMPLETED: "Completed", EXPIRED: "Expired", CANCELLED: "Cancelled" }[
         v.status
       ] || v.status
     );
+  if(v.started&&!v.pending)return "In consultation";
   const label={CHECKED_IN:"Checked in",CALLED:"Called",SKIPPED:"Skipped",NO_SHOW:"No-show"}[v.phase];
   if(label&&!v.pending)return label;
   return v.pending
     ? "Under review"
-    : v.started
-      ? "In consultation"
-      : v.arrival
+    : v.arrival
         ? "Waiting"
         : v.status === "RESCHEDULED"
           ? "Rescheduled"

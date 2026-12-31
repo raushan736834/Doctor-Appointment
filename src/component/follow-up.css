@@ -1,0 +1,14 @@
+.fu-panel { margin-top: 1rem; padding: 1rem; border: 1px solid #c1e6de; border-radius: 1rem; background: #f4fcfa; color: #154740; font-size: .95rem; }
+.fu-panel button { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; font-weight: 650; color: #00695c; }
+.fu-content, .fu-content form, .fu-review { display: grid; gap: .9rem; min-width: 0; }
+.fu-content { padding-top: 1rem; }
+.fu-panel .fu-content button { padding: .55rem .8rem; border-radius: .65rem; border: 1px solid #9bcfc6; background: white; }
+.fu-panel .fu-content button.fu-primary { color: white; background: #00695c; }
+.fu-panel button:disabled { opacity: .5; }
+.fu-panel .fu-content label { display: grid; gap: .35rem; font-weight: 600; }
+.fu-panel .fu-content :is(input, select) { min-width: 0; width: 100%; padding: .6rem; background: white; border-radius: .65rem; border: 1px solid #adcec8; }
+.fu-row { display: flex; flex-wrap: wrap; gap: .6rem; }
+.fu-row label { flex: 1 1 12rem; }
+.fu-terms { border-left: 3px solid #079886; padding-left: .75rem; }
+.fu-terms strong { font-size: .8rem; letter-spacing: .05em; }
+.fu-panel [role=alert] { color: #992f2c; }

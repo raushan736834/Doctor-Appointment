@@ -1,0 +1,28 @@
+.da-page{max-width:960px;margin:auto;padding:clamp(16px,4vw,50px);color:#18393d}
+.da-intro{background:radial-gradient(ellipse at 95% 12%,#128578,transparent 65%),#074947;color:white;border-radius:24px;padding:32px clamp(22px,4vw,42px) 62px}
+.da-intro span,.da-row,.da-actions,.da-links,.da-clinical button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.da-intro span{color:#b4f6df;font-weight:700}
+.da-intro h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;font-weight:700;margin:12px 0 4px;color:white}
+.da-intro p{color:#e0faf5}
+.da-compose,.da-result,.da-grid button,.da-clinical{border:1px solid #dbe9e7;background:white;border-radius:16px}
+.da-compose{display:flex;gap:10px;margin:-34px 5% 34px;box-shadow:0 10px 24px #163d4210;padding:10px}
+.da-compose input{background:white;flex:1;min-width:0;padding:0 10px;font-size:16px;color:#18393d}
+.da-compose button,.da-actions .da-primary{background:#00796c;color:white;border-radius:12px;padding:12px}
+.da-page h2{font-size:18px;font-weight:700;margin:28px 0 12px}
+.da-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
+.da-grid button{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-content:start;padding:18px;text-align:left}
+.da-grid svg,.da-page a,.da-links button{color:#007669}
+.da-grid span,.da-page>p,.da-clinical>p{grid-column:1/-1;color:#516a71;font-size:14px}
+.da-links,.da-row{justify-content:space-between}
+.da-links{padding:20px 0;font-weight:650}
+.da-actions button,.da-clinical>button{border-radius:9px;padding:9px 12px;background:#edf7f4;color:#006758;font-weight:650}
+.da-grid button:hover,.da-actions button:hover{box-shadow:inset 0 0 0 1px #088a78}
+.da-result,.da-clinical{padding:18px;overflow-wrap:anywhere;margin:12px 0}
+.da-result p,.da-clinical p{white-space:pre-wrap;margin:10px 0}
+.da-result ul{max-height:320px;overflow:auto}
+.da-result li{padding:9px 0;border-top:1px solid #e3eeeb}
+.da-clinical textarea{width:100%;border:1px solid #bfd4d3;border-radius:10px;padding:12px;min-height:90px;margin-bottom:12px}
+.da-actions{margin-top:12px}
+.da-page [role=alert],.da-clinical [role=alert]{color:#a32b39}
+.cw details>summary{cursor:pointer;font-weight:700;color:#006758;padding:14px 0}
+.da-row{flex-wrap:nowrap;align-items:flex-start}.da-row button{flex-shrink:0;padding:4px}

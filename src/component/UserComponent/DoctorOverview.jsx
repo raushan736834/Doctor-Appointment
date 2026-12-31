@@ -6,7 +6,7 @@ export default function DoctorOverview({
   availability,
   doctor,
   averageRating,
-  reviews,
+  reviewCount,
   formatLocation,
   suspended,
 }) {
@@ -63,12 +63,12 @@ export default function DoctorOverview({
             {[1, 2, 3, 4, 5].map((star) => (
               <Star
                 key={star}
-                className={`w-5 h-5 dp-star ${star > Math.round(averageRating || 5) ? "empty" : ""}`}
+                className={`w-5 h-5 dp-star ${star > Math.round(averageRating || 0) ? "empty" : ""}`}
               />
             ))}
           </div>
-          <span className="dp-score">{averageRating || "5.0"}</span>
-          <span className="dp-reviews">({reviews.length} reviews)</span>
+          <span className="dp-score">{averageRating || "—"}</span>
+          <span className="dp-reviews">({reviewCount} reviews)</span>
         </div>
 
         {/* Meta Info Row */}

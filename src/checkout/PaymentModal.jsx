@@ -1,6 +1,6 @@
 import { X, Smartphone, CreditCard, Wallet, Lock } from "lucide-react";
 
-export default function PaymentModal({ handleClosePaymentModal, doctorData, handlePayWithMethod }) {
+export default function PaymentModal({ order, handleClosePaymentModal, doctorData, handlePayWithMethod }) {
   return (
     <>
       <div className="pm-overlay" onClick={handleClosePaymentModal}>
@@ -15,13 +15,22 @@ export default function PaymentModal({ handleClosePaymentModal, doctorData, hand
 
           {/* Amount */}
           <div className="pm-body">
-            <div className="pm-amount">₹{doctorData?.professional?.consultationFees || "500"}</div>
+            <div className="pm-amount">₹{(order.amount / 100).toLocaleString("en-IN")}</div>
             <div className="pm-subtext">
               Consultation fee for Dr.&nbsp;
               {doctorData?.firstName} {doctorData?.lastName}
             </div>
 
             {/* Payment Method Buttons */}
+            {order.key.startsWith("rzp_test_") ? (
+              <div className="pm-methods">
+                <p>Test mode · Skip scanning the QR with a real UPI app. If UPI ID entry is available, enter success@razorpay. Otherwise use a Razorpay test card.</p>
+                <button type="button" className="pm-method-btn" onClick={() => handlePayWithMethod("standard")}>
+                  <Lock size={20} className="pm-method-icon" />
+                  Continue to Razorpay
+                </button>
+              </div>
+            ) : (
             <div className="pm-methods">
               <button className="pm-method-btn" onClick={() => handlePayWithMethod("upi")}>
                 <Smartphone size={20} className="pm-method-icon" />
@@ -38,6 +47,7 @@ export default function PaymentModal({ handleClosePaymentModal, doctorData, hand
                 <span>Wallet (Paytm, Amazon Pay&hellip;)</span>
               </button>
             </div>
+            )}
           </div>
 
           {/* Footer */}

@@ -1,3 +1,5 @@
+import { SidebarShimmer } from "../Shimmer/LayoutShimmer";
+import { NavigationLoading } from "../Shimmer/NavigationLoading";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import { Bell, PanelLeft, Menu, Search, ChevronDown } from "lucide-react";
@@ -9,6 +11,7 @@ import "@fontsource-variable/dm-sans";
 import "./workspace.css";
 
 export default function DoctorLayout() {
+  const [loadingNav, setLoadingNav] = useState(false);
   const { accessToken, user, logout } = useAuth();
   const { unreadCount, connected } = useNotifications();
   const [narrow, setNarrow] = useState(false),
@@ -18,9 +21,10 @@ export default function DoctorLayout() {
     navigate = useNavigate(),
     search = useRef();
   const [term, setTerm] = useState("");
+  const [patientSearch, setPatientSearch] = useState("");
   const ready = user?.accountStatus === "COMPLETE";
   const path = location.pathname.split("/")[2];
-  const title = groups.flatMap((g) => g[1]).find((r) => r[0] === path)?.[1] || "Profile";
+  const title = groups.flatMap((g) => g[1]).find((r) => r[0] === path)?.[1] || (path === "consultations" ? "Consultation" : "Profile");
   const onboarding = ["PENDING", "REJECTED"].includes(user?.accountStatus)
     ? "afterReview"
     : "doctorOnboarding";
@@ -62,7 +66,7 @@ export default function DoctorLayout() {
   );
   return (
     <div className={"dw-shell" + (narrow ? " dw-narrow" : "")}>
-      <aside className="dw-nav">{side}</aside>
+      <aside className="dw-nav">{loadingNav && !narrow ? <SidebarShimmer /> : side}</aside>
       {open && (
         <Modal name="Navigation" className="dw-nav dw-slide" close={() => setOpen(false)}>
           {side}
@@ -95,7 +99,9 @@ export default function DoctorLayout() {
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  navigate("/doctor/patients", { state: { search: term.trim() } });
+                  setPatientSearch(term.trim());
+                  setTerm("");
+                  navigate("/doctor/patients");
                 }}
               >
                 <Search size={17} />
@@ -132,7 +138,9 @@ export default function DoctorLayout() {
           </Link>
         </div>
         <main>
-          <Outlet context={{ connected, name }} />
+          <NavigationLoading.Provider value={location.pathname.replace(/\/$/, "") === "/doctor/dashboard" ? setLoadingNav : null}>
+                <Outlet context={{ connected, name, patientSearch }} />
+              </NavigationLoading.Provider>
         </main>
       </div>
       {exit && (

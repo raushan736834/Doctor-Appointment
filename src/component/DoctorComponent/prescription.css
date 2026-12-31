@@ -1,0 +1,11 @@
+.rx-panel { margin-top: 1.5rem; }
+.rx-editor, .rx-editor form, .rx-tools { display: grid; gap: .85rem; }
+.rx-editor form { margin-top: 1rem; }
+.rx-medicine { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.rx-medicine, .rx-history, .rx-tools { border: 1px solid #cce5df; border-radius: .8rem; padding: 1rem; }
+.rx-editor label { display: grid; gap: .3rem; font-weight: 600; }
+.rx-editor select { width: 100%; border: 1px solid #cce5df; border-radius: .5rem; padding: .5rem; background: white; }
+.rx-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.rx-review { padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+.rx-review li { margin-block: .4rem; }
+.rx-review p { white-space: pre-wrap; }

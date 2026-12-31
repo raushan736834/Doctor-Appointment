@@ -1,0 +1,10 @@
+.ab-page .as-columns{margin-top:22px}
+.ab-page h3{font-weight:700;color:#076658;margin:20px 0 10px}
+.ab-page fieldset{min-width:0}
+.ab-page label:not(.as-search){display:grid;gap:6px;margin:13px 0;font-size:14px;font-weight:600}
+.ab-page label:not(.as-search) input{padding:10px 12px;border:1px solid #cddedc;border-radius:10px;width:100%;min-width:0;background:#fafdfc}
+.ab-page .ab-times{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.ab-page .ab-times [aria-pressed=true]{background:#076959;color:white}
+.ab-page .as-row,.ab-page .as-primary{margin-top:16px}
+.ab-page [role=alert]{color:#9e332b;padding:12px;background:#fff3ed;border-radius:10px}
+.ab-page a{font-weight:650;color:#006859}

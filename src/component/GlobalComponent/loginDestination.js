@@ -7,6 +7,7 @@ export function sessionRoles(roles) {
 export function loginDestination(user, from) {
   const roles = sessionRoles(user?.roles);
   if (roles.includes("ADMIN")) return "/admin/dashboard";
+  if (roles.includes("RECEPTIONIST")) return "/reception";
   if (roles.includes("DOCTOR")) {
     if (user.accountStatus === "COMPLETE") return "/doctor/dashboard";
     if (["PENDING", "REJECTED"].includes(user.accountStatus)) return "/doctor/afterReview";
@@ -14,6 +15,6 @@ export function loginDestination(user, from) {
   }
   // Only return patients to an internal, non-privileged page.
   if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//") || from.includes("\\")
-      || /^\/(admin|doctor|auth|forget)(\/|$)/i.test(from)) return "/";
+      || /^\/(admin|doctor|auth|forget|reception)(\/|$)/i.test(from)) return "/";
   return from;
 }

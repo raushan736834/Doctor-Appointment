@@ -1,3 +1,4 @@
+import Shimmer from "../component/Shimmer/Shimmer";
 import { useRemainingSeconds } from "../checkout/ReservationCountdown";
 import { Suspense, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -42,7 +43,7 @@ const prompts = [
 export default function Chat({ minimize }) {
   const auth = useAuth();
   const session = useAssistantSession();
-  if (auth.loading) return <p role="status">Loading your session…</p>;
+  if (auth.loading) return <Shimmer variant="text" label="Loading your session…"/>;
   return (
     <Conversation
       key={JSON.stringify([auth.user?.email, session.generation])}
@@ -210,7 +211,7 @@ function Conversation({ auth, minimize }) {
               {!busy && !emergency && (
                 <>
                   {session.receipt && (
-                    <Suspense fallback={<p role="status">Loading receipt…</p>}>
+                    <Suspense fallback={<Shimmer variant="text" label="Loading receipt…"/>}>
                       <Receipt key={session.receipt} id={session.receipt} />
                     </Suspense>
                   )}

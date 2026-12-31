@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useEffect, useState } from "react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
 
@@ -67,7 +68,7 @@ function Application({ id, done }) {
       setBusy(false);
     }
   }
-  if (!item) return <p role={error ? "alert" : "status"}>{error || "Loading application…"}</p>;
+  if (!item) return error ? <p role="alert">{error}</p> : <Shimmer variant="profile" label="Loading application…"/>;
   const {
     personalInfo: p,
     professionalInfo: q = {},
@@ -250,7 +251,7 @@ export default function DoctorVerification() {
       </nav>
       {notice && <p role="status">{notice}</p>}
       {!result ? (
-        <p>Loading applications…</p>
+        <Shimmer variant="table" label="Loading applications…"/>
       ) : result.failed ? (
         <p role="alert">Could not load applications. Please refresh.</p>
       ) : (

@@ -1,3 +1,4 @@
+import Shimmer from "../component/Shimmer/Shimmer";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { MessageCircle, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -56,7 +57,7 @@ export default function AIChatWidget() {
         className="hd-widget"
       >
         {open && (
-          <Suspense fallback={<p role="status">Loading assistant…</p>}>
+          <Suspense fallback={<Shimmer variant="text" label="Loading assistant…"/>}>
             <Chat minimize={minimize} />
           </Suspense>
         )}

@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { money } from "./ReportControls";
@@ -24,7 +25,7 @@ export default function Preview({ name, request }) {
       {request.error ? (
         <button onClick={request.refresh}>Could not load. Retry</button>
       ) : !request.data ? (
-        <p>Loading…</p>
+        <Shimmer variant="line" label="Loading…"/>
       ) : !rows.length ? (
         <p>No matching records</p>
       ) : (

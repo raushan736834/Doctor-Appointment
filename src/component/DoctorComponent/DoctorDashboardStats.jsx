@@ -134,7 +134,7 @@ export function Trends({ board, days, setDays, pick }) {
   );
 }
 
-export function Earnings({ board, full = false }) {
+export function Earnings({ board }) {
   const { captured, refunded, unresolved } = board.money;
   return (
     <section className="dw-panel dw-money">
@@ -147,30 +147,9 @@ export function Earnings({ board, full = false }) {
         {dateLabel(board.days[0].date, { day: "numeric", month: "short" })} – {dateLabel(board.date)} · After
         refunds and holds
       </p>
-      {full ? (
-        <>
-          <dl>
-            {[
-              ["Online captures", captured],
-              ["Completed refunds", refunded],
-              ["Refunds pending or under review", unresolved],
-            ].map(([k, n]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{rupees(n)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p>
-            Based on payments captured in this period and their current refund status. Excludes cash, fees and
-            settlement adjustments.
-          </p>
-        </>
-      ) : (
-        <Link to={"/doctor/earnings?date=" + board.date + "&days=" + board.days.length}>
-          View breakdown <ChevronRight size={15} />
-        </Link>
-      )}
+      <Link to={"/doctor/earnings?date=" + board.date}>
+        View all collections <ChevronRight size={15} />
+      </Link>
     </section>
   );
 }

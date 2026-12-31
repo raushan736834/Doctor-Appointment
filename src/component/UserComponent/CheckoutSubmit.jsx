@@ -3,6 +3,7 @@ import { Check, CheckCircle, ArrowRight } from "lucide-react";
 export default function CheckoutSubmit({
   doctorData,
   isSubmitting,
+  verifying,
   handleSubmit,
   isSuccess,
   isFormValid,
@@ -27,7 +28,7 @@ export default function CheckoutSubmit({
           {isSubmitting ? (
             <>
               <div className="co-cb-spinner" />
-              <span>{selectedPayment === "online" ? "Redirecting to payment..." : "Processing..."}</span>
+              <span role="status">{verifying ? "Confirming payment and booking…" : selectedPayment === "online" ? "Redirecting to payment..." : "Processing..."}</span>
             </>
           ) : isSuccess ? (
             <>

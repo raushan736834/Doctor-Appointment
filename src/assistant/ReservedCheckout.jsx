@@ -1,3 +1,4 @@
+import Shimmer from "../component/Shimmer/Shimmer";
 import useReservation from "../hooks/useReservation";
 import { Link, Navigate, useParams } from "react-router-dom";
 import AppointmentDetails from "../component/UserComponent/AppointmentDetails";
@@ -34,9 +35,7 @@ function Verify({ id, routeSlot, manual }) {
     );
   if (!reservation)
     return (
-      <p role="status" className="p-8">
-        Checking your reservation…
-      </p>
+      <Shimmer variant="details" label="Checking your reservation…"/>
     );
   return <AppointmentDetails reservation={reservation} manual={manual} />;
 }

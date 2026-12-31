@@ -1,0 +1,77 @@
+.da-page {min-width:0;grid-template-columns:minmax(0,1fr);color:#163b3c}
+.da-line,.da-buttons,.da-buttons label,.da-btn,.da-person,.da-open,.da-when strong,.dq-focus,.dq-focus :is(button,a),.dq-filter {display:flex;align-items:center;gap:9px}
+.da-line,.dq-focus {justify-content:space-between;flex-wrap:wrap;gap:16px}
+.da-page h1 {font-size:clamp(23px,3vw,32px);font-weight:750;letter-spacing:-.04em}
+.da-page header p,.da-row small,.da-empty p {color:#587073;font-size:13px}
+.da-panel {background:white;border:1px solid #dce9e7;border-radius:20px;box-shadow:0 6px 22px #254f4706;overflow:hidden;font-size:14px}
+.da-panel .da-line {padding:20px 24px}
+.da-buttons {flex-wrap:wrap}
+.da-buttons label,.dq-filter {font-size:13px;font-weight:550;cursor:pointer;margin-right:10px}
+.da-buttons input,.dq-filter input {width:16px;height:16px;accent-color:#007969}
+.da-btn,.da-range input,.da-panel select {justify-content:center;background:white;border:1px solid #cededb;border-radius:10px;min-height:40px;padding:8px 12px;font-weight:600;font-size:13px;color:#234b48}
+.da-btn svg {width:16px;height:16px}
+.da-btn:hover,.da-row.da-visit:hover,.da-tabs button:hover {background:#effaf7}
+.da-tabs {display:flex;overflow:auto;gap:24px;padding:0 24px}
+.da-tabs button {padding:12px 2px;border-bottom:3px solid transparent;font-weight:600;color:#5a7272;white-space:nowrap}
+.da-tabs [aria-pressed=true] {color:#006958;border-color:#038574}
+.da-tabs span {margin-left:7px;background:#def4ec;padding:2px 8px;border-radius:30px;font-size:12px}
+.da-row {display:grid;grid-template-columns:minmax(0,1.55fr) 1fr 1.1fr 1fr 64px;gap:12px;align-items:center;width:100%;text-align:left;border-top:1px solid #e5edeb;padding:19px 24px}
+.da-labels {padding-block:12px;background:#f5f9f8;font-size:11px;text-transform:uppercase;color:#597271;letter-spacing:.08em;font-weight:700}
+.da-row small {display:block;margin-top:3px;font-size:12px}
+.da-row strong {font-weight:650;overflow-wrap:anywhere}
+.da-person {gap:12px}
+.da-person strong {font-size:15px}
+.da-when svg {color:#668683}
+.da-open {color:#007365;font-weight:650;gap:4px}
+.da-status {display:inline-flex;align-items:center;gap:6px;justify-self:start;border-radius:30px;padding:5px 10px;font-size:12px;font-weight:650;background:#edf2f2;color:#465f60}
+.da-status:before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.da-status:is([data-status=BOOKED],[data-status=CHECKED_IN]) {background:#eaf3ff;color:#275fa4}
+.da-status:is([data-status=WAITING],[data-status=PENDING],[data-status=NO_SHOW]) {background:#fff4d8;color:#895308}
+.da-status:is([data-status=COMPLETED],[data-status=CALLED]) {background:#def6ec;color:#046451}
+.da-status:is([data-status=IN_CONSULTATION],[data-status=RESCHEDULED]) {background:#f1edff;color:#6740aa}
+.da-status[data-status=CANCELLED],.da-btn.da-danger {background:#fff0ef;color:#a63235}
+.da-panel footer {border-top:1px solid #e5edeb;color:#557371;font-size:13px}
+.da-panel select {margin-left:8px}
+.da-empty {padding:72px 16px;text-align:center;border-top:1px solid #e5edeb}
+.da-empty svg {margin:0 auto 14px;color:#00836a}
+.da-empty h2 {font-weight:650;font-size:18px}
+.da-actions,.da-range,.da-range label {display:grid;gap:12px;margin-top:18px}
+.da-actions a {justify-content:center}
+.da-page :focus-visible {outline:3px solid #008672;outline-offset:-3px}
+.dq-board .line-tools button:first-of-type {background:white;color:#126459;border:1px solid #d3e4df}
+.dq-board .line-tools button.dq-call {background:#007969;color:white}
+.dq-focus {background:linear-gradient(110deg,#08423f,#007262);color:white;margin:20px 0 10px;padding:20px 24px;border-radius:16px}
+.dq-focus small {letter-spacing:.12em;color:#abf6dc;font-weight:700;font-size:11px}
+.dq-focus h2 {font-size:21px;font-weight:650;color:white;overflow-wrap:anywhere}
+.dq-focus :is(button,a) {color:#035d4f;font-weight:650;background:white;padding:10px 15px;border-radius:10px}
+.dq-filter {margin-block:16px}
+@media(max-width:950px){
+ .da-row.da-labels {display:none}
+ .da-row {grid-template-columns:1fr 1fr auto;gap:14px 6px;padding:17px}
+ .da-person {grid-column:1/3}
+ .da-status {grid-column:3;grid-row:1;justify-self:end}
+ .da-open {justify-self:end}
+ .da-tabs {padding:0 14px;gap:16px;font-size:13px}
+ .da-panel .da-line {padding:14px}
+}
+@media(max-width:600px){
+ .dw-home.da-page {padding:12px;gap:14px}
+ .da-page header.da-line {gap:6px}
+ .da-page header .dw-primary {padding:10px;font-size:12px}
+ .da-page header p {font-size:11px}
+ .da-buttons {width:100%;justify-content:space-between;gap:5px}
+ .da-btn {padding:8px;font-size:12px;gap:5px}
+ .da-buttons label {font-size:12px;margin:0}
+ .da-date {max-width:45%}
+ .da-row {font-size:13px;padding:16px 12px}
+ .da-person {gap:7px}
+ .da-person strong {font-size:14px}
+ .da-row .da-status {font-size:11px;padding:4px 7px}
+ .da-when strong {gap:4px}
+ .da-row small {font-size:11px}
+}
+@media(max-width:500px){
+ .da-tabs {display:grid;grid-template-columns:1fr 1fr;gap:0 6px;padding:0 12px 12px}
+ .da-tabs button {border-radius:8px;border:0;padding:11px 0}
+ .da-tabs [aria-pressed=true] {background:#e7f6f0}
+}

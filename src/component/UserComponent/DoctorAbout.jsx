@@ -6,7 +6,7 @@ export default function DoctorAbout({
   doctor,
   isAboutExpanded,
   setIsAboutExpanded,
-  reviews,
+  reviewCount,
 }) {
   return (
     <div className="dp-about-section">
@@ -57,7 +57,7 @@ export default function DoctorAbout({
           <div className="dp-stat-label">Patients</div>
         </div>
         <div className="dp-stat-card">
-          <div className="dp-stat-val">{reviews.length}</div>
+          <div className="dp-stat-val">{reviewCount}</div>
           <div className="dp-stat-label">Reviews</div>
         </div>
         <div className="dp-stat-card">

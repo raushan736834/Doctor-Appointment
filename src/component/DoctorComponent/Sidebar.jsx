@@ -1,5 +1,7 @@
 import { NavLink } from "react-router-dom";
 import {
+  UserRoundX,
+  Sparkles,
   LayoutDashboard,
   CalendarDays,
   CalendarCheck,
@@ -20,10 +22,13 @@ export const groups = [
     "Workspace",
     [
       ["dashboard", "Overview", LayoutDashboard],
+      ["assistant", "AI assistant", Sparkles],
       ["appointments", "Appointments", CalendarCheck],
       ["calendar", "Calendar", CalendarDays],
       ["queue", "Live queue", ClipboardList],
-      ["patients", "Patients", UsersRound],
+      ["desk", "Front desk", CalendarDays],
+      ["attendance", "No-shows", UserRoundX],
+      ["patients", "My Patients", UsersRound],
     ],
   ],
   [

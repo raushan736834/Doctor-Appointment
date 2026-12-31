@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -133,9 +134,8 @@ export default function AdminDashboard() {
         </div>
       </div>
       {!stats ? (
-        <div className="hd-card" role="status">
-          {request.error ? "Could not load dashboard. Please refresh." : "Loading dashboard…"}
-        </div>
+        request.error ? <div className="hd-card" role="alert">Could not load dashboard. Please refresh.</div> :
+          <Shimmer variant="dashboard" label="Loading dashboard…"/>
       ) : (
         <>
           <div className="hd-metrics">

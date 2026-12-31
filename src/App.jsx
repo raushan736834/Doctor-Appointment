@@ -1,3 +1,4 @@
+import LayoutShimmer from "./component/Shimmer/LayoutShimmer";
 import { AccountQueries } from "./query/client";
 import { AssistantSession } from "./assistant/AssistantSession";
 
@@ -11,7 +12,7 @@ import ErrorBoundary from "./component/Common/ErrorBoudary";
 
 import { AuthProvider } from "./component/GlobalComponent/AuthProvider";
 
-import RequireAuth from "./component/GlobalComponent/RequireAuth";
+import RequireAuth, { PatientArea } from "./component/GlobalComponent/RequireAuth";
 import RequireOnline from "./component/GlobalComponent/RequireOnline";
 
 import { DateTimeProvider } from "./component/GlobalComponent/DateTimeProvider";
@@ -30,6 +31,14 @@ import UserLayout from "./layouts/UserLayout";
 
 import { useAuthWithAxios } from "./hooks/useAuthWithAxios";
 
+const VerifyPrescription = lazy(() => import("./component/UserComponent/VerifyPrescription"));
+const Attendance = lazy(() => import("./component/DoctorComponent/Attendance"));
+const FrontDesk = lazy(() => import("./component/DoctorComponent/FrontDesk"));
+const ReviewDashboard = lazy(() => import("./component/DoctorComponent/ReviewDashboard"));
+const ReviewReports = lazy(() => import("./component/AdminComponent/ReviewReports"));
+const EarningsPage = lazy(() => import("./component/DoctorComponent/Earnings"));
+const Consultation = lazy(() => import("./component/DoctorComponent/Consultation"));
+const MyPatients = lazy(() => import("./component/DoctorComponent/MyPatients"));
 const DoctorCalendar = lazy(() => import("./component/DoctorComponent/DoctorCalendar"));
 const Chat = lazy(() => import("./assistant/Chat"));
 const ReservedCheckout = lazy(() => import("./assistant/ReservedCheckout"));
@@ -46,6 +55,7 @@ const DoctorPersonalInfo = lazy(() => import("./component/DoctorComponent/Doctor
 const UserProfile = lazyWithToasts(() => import("./component/UserComponent/UserProfile"));
 const ThankYou = lazy(() => import("./component/UserComponent/ThankYou"));
 const BookingDetails = lazyWithToasts(() => import("./component/UserComponent/BookingDetails"));
+const DoctorAssistant = lazy(() => import("./component/DoctorComponent/DoctorAssistant"));
 const DoctorDashboard = lazy(() => import("./component/DoctorComponent/DoctorDashboard"));
 const Appointments = lazyWithToasts(() => import("./component/DoctorComponent/Appointments"));
 const DoctorLayout = lazy(() => import("./component/DoctorComponent/DoctorLayout"));
@@ -61,6 +71,8 @@ const BulkPatientOnboarding = lazyWithToasts(
 );
 const AdminLayout = lazy(() => import("./component/AdminComponent/AdminLayout"));
 const AdminDashboard = lazy(() => import("./component/AdminComponent/AdminDashboard"));
+const AdminSlots = lazy(() => import("./component/AdminComponent/AdminSlots"));
+const AdminBooking = lazy(() => import("./component/AdminComponent/AdminBooking"));
 const AdminReport = lazy(() => import("./component/AdminComponent/AdminReport"));
 const AdminSettings = lazy(() => import("./component/AdminComponent/AdminSettings"));
 
@@ -110,17 +122,17 @@ const AppContent = () => {
           <ScrollToTop />
           <Suspense
             fallback={
-              <p role="status" className="p-8 text-center">
-                Loading page…
-              </p>
+              <LayoutShimmer label="Loading page…"/>
             }
           >
             <Routes>
               <Route path="/" element={<AppLayout />}>
                 <Route element={<RequireOnline />}>
+                  <Route element={<PatientArea />}>
                   <Route element={<UserLayout />}>
                     <Route index element={<Index />} />
                     <Route path="assistant" element={<Chat />} />
+                    <Route path="verify-prescription" element={<VerifyPrescription />} />
                     <Route path="about" element={<AboutUs />} />
                     <Route path="contact" element={<ContactUs />} />
                     <Route path="specialist/:id" element={<DoctorDetails />} />
@@ -129,7 +141,7 @@ const AppContent = () => {
                     <Route path="/search/doctor" element={<DoctorDetails />} />
                     <Route path="auth/signup" element={<SignUp />} />
                     <Route path="specialist/:specialist/:doctorId" element={<DoctorProfile />} />
-                    <Route element={<RequireAuth />}>
+                    <Route element={<RequireAuth allowedRoles={["USER"]} />}>
                       <Route path="assistant/checkout/:id/:slotId" element={<ReservedCheckout />} />
                       <Route path="/notifications" element={<NotificationDashboard userEmail={email} />} />
                       <Route path="thankyou" element={<ThankYou />} />
@@ -138,12 +150,21 @@ const AppContent = () => {
                       <Route path="booking-details" element={<BookingDetails />} />
                     </Route>
                   </Route>
+                  </Route>
+                  <Route element={<RequireAuth allowedRoles={["RECEPTIONIST"]} />}><Route path="reception" element={<FrontDesk />} /></Route>
                   <Route element={<RequireAuth allowedRoles={[ROLES.doctor]} />}>
                     <Route path="doctor" element={<DoctorLayout />}>
                       <Route index element={<Navigate to="dashboard" replace />} />
+                      <Route path="attendance" element={<Attendance />} />
+                      <Route path="desk" element={<FrontDesk owner />} />
+                      <Route path="assistant" element={<DoctorAssistant />} />
                       <Route path="dashboard" element={<DoctorDashboard />} />
                       <Route path="calendar" element={<DoctorCalendar />} />
-                      {["queue","patients","prescriptions","availability","earnings","reviews"].map(page => <Route key={page} path={page} element={<DoctorDashboard key={page} mode={page}/>} />)}
+                      <Route path="patients" element={<MyPatients />} />
+                      <Route path="consultations/:id" element={<Consultation />} />
+                      <Route path="earnings" element={<EarningsPage />} />
+                      <Route path="reviews" element={<ReviewDashboard />} />
+                      {["queue","prescriptions","availability"].map(page => <Route key={page} path={page} element={<DoctorDashboard key={page} mode={page}/>} />)}
                       <Route path="doctorOnboarding" element={<DoctorOnboarding />} />
                       <Route path="afterReview" element={<AfterReviewStep />} />
                       <Route path="personalInfo" element={<DoctorPersonalInfo />} />
@@ -164,6 +185,9 @@ const AppContent = () => {
                 <Route path="/admin" element={<AdminLayout />}>
                   <Route index element={<Navigate to="dashboard" replace />} />
                   <Route path="dashboard" element={<AdminDashboard />} />
+                  <Route path="book-appointment" element={<AdminBooking />} />
+                  <Route path="slots" element={<AdminSlots />} />
+                  <Route path="review-reports" element={<ReviewReports />} />
                   <Route
                     path="doctor-verification"
                     element={

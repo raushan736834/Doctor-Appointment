@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApiService } from "../../hooks/useAuthWithAxios";
@@ -20,7 +21,7 @@ export default function PaymentHistory() {
     <section className="bg-white border rounded-xl p-4 my-4">
       <h2 className="font-semibold">Online payment history</h2>
       {!result ? (
-        <p>Loading payments…</p>
+        <Shimmer variant="table" label="Loading payments…"/>
       ) : result.error ? (
         <p role="alert">
           Could not load payments. <button onClick={() => refetch()}>Retry</button>

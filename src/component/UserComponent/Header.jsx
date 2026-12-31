@@ -1,3 +1,4 @@
+import Shimmer from "../Shimmer/Shimmer";
 import { useAuth } from "../GlobalComponent/AuthProvider";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -172,18 +173,7 @@ const NavSearchbar = () => {
         <div className="ns-dropdown">
           <div className="ns-dropdown-content">
             {isLoading ? (
-              /* Loading State */
-              <>
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="ns-suggestion ns-skeleton">
-                    <div className="ns-skeleton-avatar"></div>
-                    <div className="ns-suggestion-info">
-                      <div className="ns-skeleton-line" style={{ width: "120px" }}></div>
-                      <div className="ns-skeleton-line" style={{ width: "80px" }}></div>
-                    </div>
-                  </div>
-                ))}
-              </>
+              <div className="dark"><Shimmer variant="list" label="Loading suggestions…"/></div>
             ) : suggestions.length === 0 ? (
               /* Empty State */
               <div className="ns-empty">

@@ -1,5 +1,6 @@
+import Shimmer from "../../Shimmer/Shimmer";
 import { experience } from "../experience";
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
   ArrowRight,
   ChevronLeft,
@@ -154,20 +155,115 @@ const DoctorCard = ({ doctor, index, visible }) => {
 /* ─────────────────────────────────────────────
    Specialty Card
 ───────────────────────────────────────────── */
-const SpecialtyCard = ({ specialty, index, isSelected, onClick }) => {
+const SpecialtyCard = ({ specialty, isSelected, hidden, onClick }) => {
   const Icon = getSpecialtyIcon(specialty.specialist);
   return (
-    <div
+    <button
+      type="button"
       className={`sdf-specialty-card${isSelected ? " sdf-specialty-card--active" : ""}`}
-      onClick={() => onClick(index)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onClick(index)}
+      aria-pressed={isSelected}
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? -1 : 0}
+      onClick={onClick}
     >
-      <div className="sdf-icon-wrap">
+      <span className="sdf-icon-wrap">
         <Icon size={28} className="sdf-specialty-icon" />
-      </div>
+      </span>
       <span className="sdf-specialty-label">{specialty.specialist}</span>
+    </button>
+  );
+};
+
+function SpecialtyCarousel({items, selected, select}) {
+  const viewport = useRef(null);
+  const strip = useRef(null);
+  const touch = useRef(null);
+  const motion = useRef(0);
+  const focusSelected = useRef(false);
+  const [capacity, setCapacity] = useState(1);
+  const count = items.length;
+  const visible = Math.min(capacity, count);
+  const loops = count > visible;
+
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    const measure = () => setCapacity(Math.max(1, Math.floor((node.clientWidth + 16) / 184)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  function move(delta, focus = false) {
+    if (count < 2 || !delta) return;
+    motion.current = loops ? delta : 0;
+    focusSelected.current = focus;
+    select(current => ((current < count ? current : 0) + delta + count) % count);
+  }
+
+  useLayoutEffect(() => {
+    const node = strip.current;
+    const delta = motion.current;
+    motion.current = 0;
+    if (focusSelected.current) {
+      focusSelected.current = false;
+      node.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    }
+    if (!loops || !delta || !node.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const step = node.children[1].offsetLeft - node.children[0].offsetLeft;
+    const animation = node.animate([
+      { transform: `translateX(${delta * step}px)` },
+      { transform: "translateX(0)" }
+    ], { duration: 300, easing: "cubic-bezier(.22,.75,.25,1)" });
+    return () => animation.cancel();
+  }, [selected, loops, visible]);
+
+  // Keep a row before the active card and one trailing card for animated wraps.
+  // Only the visible row participates in keyboard navigation and screen readers.
+  const offsets = Array.from({length: loops ? visible * 2 + 1 : count},
+    (_, i) => loops ? i - visible : i);
+  return (
+    <div className="sdf-carousel-wrap" role="group" aria-label="Specialties"
+      onKeyDown={event => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        move(event.key === "ArrowRight" ? 1 : -1, true);
+      }}>
+      <button type="button" className="sdf-nav-btn sdf-nav-btn--left"
+        onClick={() => move(-1)} disabled={count < 2} aria-label="Previous specialty">
+        <ChevronLeft size={20} />
+      </button>
+      <div ref={viewport} className="sdf-carousel-track"
+        onTouchStart={e => {touch.current = e.touches.length === 1 ? e.touches[0] : null}}
+        onTouchCancel={() => {touch.current = null}}
+        onTouchEnd={e => {
+          const start = touch.current;
+          touch.current = null;
+          if (!start) return;
+          const end = e.changedTouches[0];
+          const dx = end.clientX - start.clientX;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(end.clientY - start.clientY))
+            move(dx < 0 ? 1 : -1);
+        }}>
+        <div ref={strip} className="sdf-carousel-strip"
+          style={{"--columns": visible || capacity, left: loops ? "calc(-100% - 16px)" : 0}}>
+          {offsets.map(offset => {
+            const index = loops ? (selected + offset + count) % count : offset;
+            const hidden = offset < 0 || offset >= visible;
+            return <SpecialtyCard key={offset} specialty={items[index]} hidden={hidden}
+              isSelected={!hidden && index === selected}
+              onClick={() => {if (!hidden) move(loops ? offset : index - selected, true)}}/>;
+          })}
+          {!count && Array.from({length:capacity}, (_,i) => <Shimmer key={i} variant="specialty" panel silent={i!==0} label="Loading specialties…"/>)}
+        </div>
+      </div>
+      <button type="button" className="sdf-nav-btn sdf-nav-btn--right"
+        onClick={() => move(1)} disabled={count < 2} aria-label="Next specialty">
+        <ChevronRight size={20} />
+      </button>
+      <span className="sdf-announcement" aria-live="polite" aria-atomic="true">
+        {count > 0 && `${items[selected].specialist}, ${selected + 1} of ${count}`}
+      </span>
     </div>
   );
 };
@@ -176,12 +272,12 @@ const SpecialtyCard = ({ specialty, index, isSelected, onClick }) => {
    Main Component
 ───────────────────────────────────────────── */
 const SpecialistDoctorsFinder = () => {
-  const [selectedSpecialty, setSelectedSpecialty] = useState(0);
+  const [selection, setSelectedSpecialty] = useState(0);
   const {data:specialties=[]}=useCatalog();
+  const selectedSpecialty = selection < specialties.length ? selection : 0;
   const {data:doctors=[],isLoading,isError,refetch}=useSpecialistDoctors(specialties[selectedSpecialty]?.specialist);
   const [headerVisible, setHeaderVisible] = useState(false);
   const [cardsVisible, setCardsVisible] = useState(false);
-  const carouselRef = useRef(null);
   const sectionRef = useRef(null);
   const cardsRef = useRef(null);
 
@@ -206,30 +302,6 @@ const SpecialistDoctorsFinder = () => {
     return () => obs.disconnect();
   }, []);
 
-  const CARD_W = 196;
-
-  const scrollCarousel = useCallback((index) => {
-    if (!carouselRef.current) return;
-    carouselRef.current.scrollTo({ left: CARD_W * index, behavior: "smooth" });
-  }, []);
-
-  const handleSpecialtyClick = (index) => {
-    setSelectedSpecialty(index);
-    scrollCarousel(index);
-  };
-
-  const handlePrev = () => {
-    const next = selectedSpecialty > 0 ? selectedSpecialty - 1 : specialties.length - 1;
-    setSelectedSpecialty(next);
-    scrollCarousel(next);
-  };
-
-  const handleNext = () => {
-    const next = selectedSpecialty < specialties.length - 1 ? selectedSpecialty + 1 : 0;
-    setSelectedSpecialty(next);
-    scrollCarousel(next);
-  };
-
   return (
     <section className="sdf-section" ref={sectionRef}>
       <style>{SDF_CSS}</style>
@@ -245,56 +317,13 @@ const SpecialistDoctorsFinder = () => {
         </div>
 
         {/* Specialty Carousel */}
-        <div className="sdf-carousel-wrap">
-          <button
-            className={`sdf-nav-btn sdf-nav-btn--left${specialties.length === 0 ? " sdf-nav-btn--disabled" : ""}`}
-            onClick={handlePrev}
-            disabled={specialties.length === 0}
-            aria-label="Previous specialty"
-          >
-            <ChevronLeft size={20} />
-          </button>
-
-          <div ref={carouselRef} className="sdf-carousel-track">
-            {specialties.map((specialty, index) => (
-              <SpecialtyCard
-                key={`${specialty.specialist}-${index}`}
-                specialty={specialty}
-                index={index}
-                isSelected={selectedSpecialty === index}
-                onClick={handleSpecialtyClick}
-              />
-            ))}
-            {specialties.length === 0 &&
-              Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="sdf-specialty-skeleton" />
-              ))}
-          </div>
-
-          <button
-            className={`sdf-nav-btn sdf-nav-btn--right${specialties.length === 0 ? " sdf-nav-btn--disabled" : ""}`}
-            onClick={handleNext}
-            disabled={specialties.length === 0}
-            aria-label="Next specialty"
-          >
-            <ChevronRight size={20} />
-          </button>
-        </div>
+        <SpecialtyCarousel items={specialties} selected={selectedSpecialty} select={setSelectedSpecialty} />
 
         {/* Doctor Cards */}
         <div className="sdf-doctors-section" ref={cardsRef}>
           {isLoading ? (
-            <div className="sdf-grid">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="sdf-card-skeleton">
-                  <div className="sdf-skeleton-img" />
-                  <div className="sdf-card-body">
-                    <div className="sdf-skeleton-line sdf-skeleton-line--title" />
-                    <div className="sdf-skeleton-line sdf-skeleton-line--sub" />
-                    <div className="sdf-skeleton-line sdf-skeleton-line--short" />
-                  </div>
-                </div>
-              ))}
+            <div className="sdf-grid" role="status" aria-label="Loading specialist doctors…">
+              {[0,1,2].map(i=><Shimmer variant="doctor" panel silent key={i}/>)}
             </div>
           ) : isError ? (
             <div className="sdf-empty"><p>Could not load doctors. <button onClick={()=>refetch()}>Retry</button></p></div>
@@ -383,30 +412,42 @@ const SDF_CSS = `
   align-items: center;
 }
 .sdf-carousel-track {
-  display: flex;
-  gap: 16px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding-bottom: 16px;
-  padding-left: 8px;
-  padding-right: 8px;
+  overflow: clip;
+  min-width: 0;
   flex: 1;
+  padding: 10px 0 16px;
+  touch-action: pan-y pinch-zoom;
 }
-.sdf-carousel-track::-webkit-scrollbar { display: none; }
+.sdf-carousel-strip {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% + 16px) / var(--columns) - 16px);
+  gap: 16px;
+}
+.sdf-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .sdf-specialty-card {
-  min-width: 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   background: white;
   border: 1px solid #e2e8f0;
   border-radius: 20px;
   padding: 24px 16px;
   text-align: center;
-  scroll-snap-align: start;
+
   cursor: pointer;
   transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   flex-shrink: 0;
-  outline: none;
+
 }
 .sdf-specialty-card:hover {
   transform: translateY(-6px);
@@ -468,15 +509,11 @@ const SDF_CSS = `
   border-color: #0f172a;
   transform: scale(1.1);
 }
-.sdf-nav-btn--disabled { opacity: 0.3; pointer-events: none; }
-.sdf-specialty-skeleton {
-  min-width: 180px;
-  height: 134px;
-  background: linear-gradient(90deg, #f0f4f8 25%, #e8edf2 50%, #f0f4f8 75%);
-  background-size: 400% 100%;
-  animation: sdf-shimmer 1.4s ease infinite;
-  border-radius: 20px;
-  flex-shrink: 0;
+.sdf-nav-btn:disabled { opacity: 0.3; pointer-events: none; }
+.sdf-specialty-card:focus-visible,.sdf-nav-btn:focus-visible { outline: 3px solid #0d9488; outline-offset: -4px; }
+.sdf-specialty-card[aria-hidden] { pointer-events:none; }
+@media (prefers-reduced-motion: reduce) {
+  .sdf-carousel-wrap * {transition: none !important;}
 }
 .sdf-doctors-section { margin-top: 48px; }
 .sdf-grid {
@@ -690,33 +727,6 @@ const SDF_CSS = `
   font-size: 15px;
 }
 .sdf-empty-icon { color: #cbd5e1; }
-.sdf-card-skeleton {
-  background: white;
-  border-radius: 24px;
-  border: 1px solid rgba(226,232,240,0.6);
-  overflow: hidden;
-}
-.sdf-skeleton-img {
-  height: 200px;
-  background: linear-gradient(90deg, #f0f4f8 25%, #e8edf2 50%, #f0f4f8 75%);
-  background-size: 400% 100%;
-  animation: sdf-shimmer 1.4s ease infinite;
-}
-.sdf-skeleton-line {
-  height: 14px;
-  border-radius: 8px;
-  margin-bottom: 12px;
-  background: linear-gradient(90deg, #f0f4f8 25%, #e8edf2 50%, #f0f4f8 75%);
-  background-size: 400% 100%;
-  animation: sdf-shimmer 1.4s ease infinite;
-}
-.sdf-skeleton-line--title { width: 70%; height: 18px; }
-.sdf-skeleton-line--sub { width: 50%; }
-.sdf-skeleton-line--short { width: 40%; }
-@keyframes sdf-shimmer {
-  0%   { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
-}
 @keyframes sdf-popIn {
   0%   { transform: scale(0); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }

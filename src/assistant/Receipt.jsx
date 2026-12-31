@@ -1,3 +1,4 @@
+import Shimmer from "../component/Shimmer/Shimmer";
 import { useToast } from "@chakra-ui/react";
 import { useAuth } from "../component/GlobalComponent/AuthProvider";
 import { cancelAppointment } from "../constants/Method";
@@ -35,7 +36,7 @@ export default function Receipt({ id }) {
     setAction(null);
     invalidateVisits(client);
   }
-  if (record === null) return <p role="status">Checking your booking…</p>;
+  if (record === null) return <Shimmer variant="list" label="Checking your booking…"/>;
   return (
     <article className="my-3 rounded-xl bg-teal-50 p-4">
       {record ? (

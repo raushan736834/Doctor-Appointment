@@ -57,15 +57,6 @@
     cursor: pointer;
 }
 
-.blink-shimmer {
-  animation: blink 1.2s infinite cubic-bezier(0.4, 0, 0.6, 1);
-}
-@keyframes blink {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
-}
-
-
 /* Add this to your global CSS file or Tailwind CSS configuration */
 
 /* Animation for toast progress bar */

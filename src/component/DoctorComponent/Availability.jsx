@@ -1,3 +1,5 @@
+import Shimmer from "../Shimmer/Shimmer";
+import { useRescheduleWindow, withinWindow } from "./useRescheduleWindow";
 import {useState} from "react";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {useApiService} from "../../hooks/useAuthWithAxios";
@@ -69,8 +71,9 @@ export default function Availability({board}){
     }catch{say("Change could not be confirmed. Review the latest schedule, dates and time intervals.")}
     finally{await refresh();setBusy(false)}
   }
+  const allowed=useRescheduleWindow(data?.affected);
   if(isError)return <button onClick={()=>refetch()}>Availability unavailable · Retry</button>;
-  if(!data)return <p>Loading clinic hours…</p>;
+  if(!data)return <Shimmer variant="list" label="Loading clinic hours…"/>;
   return <div className="av-desk">
     <p role="status">{message}</p>
     <section>
@@ -82,7 +85,7 @@ export default function Availability({board}){
     <section><h2>Affected appointments · {data.affected.length}</h2>
       {!data.affected.length&&<p>No upcoming visits need attention.</p>}
       {data.affected.map(v=><div className="av-item" key={v.appointmentId}><strong>{v.name} · {dateLabel(v.appointmentDate)} · {time(v.appointmentTime)}</strong>
-        {v.pending?<span>Under admin review</span>:<><button disabled={busy} onClick={()=>select(v)}>Reschedule</button>
+        {v.pending?<span>Under admin review</span>:<>{allowed(v)&&<button disabled={busy} onClick={()=>withinWindow(v)&&select(v)}>Reschedule</button>}
         <button className="av-alert" disabled={busy} onClick={()=>save("cancel",{appointmentId:v.appointmentId,affectedSlotId:v.affectedSlotId,reason:"Clinic unavailable"})}>Cancel visit</button></>}
       </div>)}
     </section>
@@ -92,8 +95,8 @@ export default function Availability({board}){
     </div>
     <section><h2>Schedule exceptions</h2>
       {data.rules.filter(r=>!r.end||r.end>=today).map(r=><div className="av-item" key={r.id}>
-        <strong>{labels[r.kind]}</strong><span>{r.start}{r.end!==r.start?" – "+(r.end||"ongoing"):""} {r.from&&time(r.from)} {r.until&&" – "+time(r.until)} {r.weekdays.map(x=>x.slice(0,3)).join(" ")}</span>
-        <button disabled={busy} onClick={()=>save("/remove/"+r.id,{})}>Remove</button>
+        <strong>{r.kind==="ADMIN_BLOCK"?"Admin block":labels[r.kind]}</strong><span>{r.start}{r.end!==r.start?" – "+(r.end||"ongoing"):""} {r.from&&time(r.from)} {r.until&&" – "+time(r.until)} {r.weekdays.map(x=>x.slice(0,3)).join(" ")}</span>
+        {r.kind!=="ADMIN_BLOCK" && <button disabled={busy} onClick={()=>save("/remove/"+r.id,{})}>Remove</button>}
       </div>)}
     </section>
     {visit&&<RescheduleModal selectedAppointment={visit} onClose={()=>select(null)} rescheduledBy="DOCTOR" onRescheduleSuccess={refresh}/>}

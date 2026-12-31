@@ -942,36 +942,11 @@
   background: #eef9f6;
   border-radius: 14px;
 }
-.dw-drawer a {
+.dw-drawer a:not(.dw-primary) {
   display: block;
   color: var(--sea);
   font-weight: 600;
   margin-top: 18px;
-}
-.dw-loading {
-  display: grid;
-  gap: 18px;
-  grid-template-columns: repeat(4, 1fr);
-}
-.dw-loading div {
-  height: 90px;
-  border-radius: 16px;
-  background: linear-gradient(115deg, #eaf1f0 25%, white 50%, #eaf1f0 75%);
-  background-size: 220% 100%;
-  animation: dw-sheen 1.5s linear infinite;
-}
-.dw-loading div:first-child,
-.dw-loading div:last-child {
-  grid-column: 1/-1;
-  height: 160px;
-}
-.dw-loading div:last-child {
-  height: 360px;
-}
-@keyframes dw-sheen {
-  to {
-    background-position: -220% 0;
-  }
 }
 @media (max-width: 1250px) {
   .dw-mini {
@@ -1216,9 +1191,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dw-loading div {
-    animation: none;
-  }
   .dw-body {
     transition: none;
   }
@@ -1308,3 +1280,15 @@
 .queue-options{margin:16px 0}
 .clinic-line p{margin:10px;color:#47635c}
 @media(max-width:850px){.line-labels{display:none}.clinic-line .line-row{grid-template-columns:36px 1fr 1fr;font-size:12px}.line-row strong{grid-column:span 2;font-size:15px}.line-row span:nth-child(3){grid-column:2}.line-row .dw-badge{grid-column:2/4}}
+
+.dw-drawer a.dw-primary, .dw-drawer a.dw-primary:visited {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:18px;
+  color:#fff;
+  background:#007365;
+  text-decoration:none;
+}
+.dw-drawer a.dw-primary:hover {background:#00594e}
+.dw-drawer a.dw-primary:focus-visible {outline:3px solid #076459;outline-offset:3px}

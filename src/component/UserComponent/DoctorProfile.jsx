@@ -1,3 +1,6 @@
+import Shimmer from "../Shimmer/Shimmer";
+import {useQuery} from "@tanstack/react-query";
+import {useApiService} from "../../hooks/useAuthWithAxios";
 import {usePublicDoctor} from "../../query/directory";
 import { useState } from "react";
 
@@ -17,26 +20,7 @@ import DoctorBookingPanel from "./DoctorBookingPanel";
 
 
 
-const DoctorProfile = ({ reviewsData = null }) => {
-  const defaultReviews = [
-    {
-      name: "Priya Sharma",
-      rating: 5,
-      comment: "Excellent consultation and very knowledgeable in treatments.",
-    },
-    {
-      name: "Rajesh Kumar",
-      rating: 4,
-      comment: "Good experience, doctor explained everything clearly.",
-    },
-    {
-      name: "Anita Singh",
-      rating: 5,
-      comment: "Very patient and caring. Highly recommend!",
-    },
-  ];
-
-  const reviews = reviewsData || defaultReviews;
+const DoctorProfile = () => {
   const param = useParams();
   const id = param.doctorId;
   const navigate = useNavigate();
@@ -47,11 +31,16 @@ const DoctorProfile = ({ reviewsData = null }) => {
   const availability=Array.isArray(hours)?hours:hours?[hours]:[];
   const [isAboutExpanded, setIsAboutExpanded] = useState(false);
 
-  // Calculate average rating from reviews
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
-      : "4.8";
+  const api = useApiService();
+  const [cursor, setCursor] = useState({id, page:0});
+  const page = cursor.id === id ? cursor.page : 0;
+  const feedback = useQuery({
+    queryKey:["directory","reviews",id,page], enabled:!!doctor, gcTime:0, staleTime:0,
+    queryFn: async ({signal}) => (await api.get("/api/public/doctors/" + encodeURIComponent(id) + "/reviews", {page}, {signal})).data,
+  });
+  const stats = feedback.data?.overall;
+  const averageRating = stats?.average?.toFixed(1) ?? null;
+  const reviewCount = stats?.total ?? 0;
 
   // Helper function to generate about text
   const generateAboutText = (doctor) => {
@@ -125,7 +114,7 @@ const DoctorProfile = ({ reviewsData = null }) => {
               availability={availability}
               doctor={doctor}
               averageRating={averageRating}
-              reviews={reviews}
+              reviewCount={reviewCount}
               formatLocation={formatLocation}
               suspended={suspended}
             />
@@ -136,14 +125,22 @@ const DoctorProfile = ({ reviewsData = null }) => {
               doctor={doctor}
               isAboutExpanded={isAboutExpanded}
               setIsAboutExpanded={setIsAboutExpanded}
-              reviews={reviews}
+              reviewCount={reviewCount}
             />
 
             {/* Education & Qualifications */}
             <DoctorEducation doctor={doctor} />
 
             {/* Reviews Section */}
-            <DoctorReviews reviews={reviews} averageRating={averageRating} />
+            {feedback.isError ? <button onClick={() => feedback.refetch()}>Retry loading reviews</button> :
+              feedback.isPending ? <Shimmer variant="list" label="Loading reviews…"/> : <>
+                <DoctorReviews reviews={feedback.data.rows} averageRating={averageRating} stats={stats}/>
+                {(page > 0 || feedback.data.more) && <div className="flex justify-center gap-4 p-4">
+                  <button disabled={!page} onClick={() => setCursor({id,page:page-1})}>Previous reviews</button>
+                  Page {page+1}
+                  <button disabled={!feedback.data.more} onClick={() => setCursor({id,page:page+1})}>Next reviews</button>
+                </div>}
+              </>}
           </div>
 
           {/* Booking Sidebar */}

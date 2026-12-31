@@ -1,0 +1,28 @@
+.rv-insights {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem}
+.rv-insights section {min-width:0}
+.rv-score,.rv-meta,.rv-actions,.rv-actions button,.rv-actions span,.rv-score strong {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.rv-score {justify-content:space-between}
+.rv-score span,.rv-score small,.rv-meta,.rv-actions span,.rv-insights p {color:#536e68;font-size:.85rem}
+.rv-score strong {font-size:clamp(1.25rem,2vw,1.9rem);color:#103f38}
+.rv-score svg,.rv-meta strong {color:#c27d10}
+.rv-insights p {margin:.65rem 0}
+.rv-bar {width:100%;display:grid;grid-template-columns:3rem 1fr 3rem;align-items:center;gap:.6rem;padding:.42rem;border-radius:8px;font-weight:600}
+.rv-bar i,.rv-trend i {border-radius:8px;overflow:hidden;background:#e6f1ed;display:block}
+.rv-bar i {height:.55rem}
+.rv-bar b,.rv-trend b {display:block;background:#149882;height:100%;border-radius:8px}
+.rv-page button[aria-pressed=true],.rv-bar:hover {background:#dff6ee;color:#075d4d}
+.rv-trend {display:flex;justify-content:space-between;overflow:auto;margin-top:1.3rem}
+.rv-trend button {display:grid;justify-items:center;gap:.55rem;flex:1;min-width:2rem;padding:.4rem .12rem;border-radius:.5rem;font-size:.75rem}
+.rv-trend i {height:8rem;display:flex;align-items:flex-end;width:1rem;background:#eff6f4}
+.rv-trend b {width:100%}
+.rv-trend button[aria-pressed=true] b {background:#06594b}
+.rv-page .rv-card {display:block;border-top:1px solid #deece7;padding:1.25rem 0;overflow-wrap:anywhere}
+.rv-meta strong {font-size:1.15rem;letter-spacing:.08em}
+.rv-card p {white-space:pre-wrap;margin:.6rem 0}
+.rv-card blockquote,.rv-card form {padding:1rem;border-radius:.9rem;background:#eef8f5;color:#114e44;margin:.8rem 0}
+.rv-actions {margin-top:.8rem}
+.rv-actions button,.rv-page select {font-size:.88rem;border:1px solid #c9ded7;background:white;color:#105c51;padding:.6rem .9rem;border-radius:.65rem;font-weight:600;max-width:100%}
+.rv-card select {display:block;width:100%;margin-top:.5rem}
+.rv-actions button.dw-primary {background:#076655;color:white}
+.rv-actions button:disabled {opacity:.5}
+@media(max-width:1050px){.rv-insights{grid-template-columns:minmax(0,1fr)}}

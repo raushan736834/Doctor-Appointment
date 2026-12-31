@@ -1,3 +1,4 @@
+import {useRef, useEffect} from "react";
 import { Star } from "lucide-react";
 
 export default function AppointmentReviewDialog({
@@ -8,14 +9,17 @@ export default function AppointmentReviewDialog({
   isLoading,
   handleSubmitReview,
 }) {
+  const ref = useRef(null);
+  useEffect(()=>{
+    const dialog = ref.current;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white/90 backdrop-blur-xl rounded-3xl max-w-md w-full p-6 shadow-2xl border border-white/20">
+    <dialog ref={ref} className="bk-dialog" aria-labelledby="bk-review-title"
+      onCancel={event=>{event.preventDefault(); if(!isLoading)setShowReviewModal(false);}}>
         <div className="mb-6">
-          <div className="w-16 h-16 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <Star className="w-8 h-8 text-white fill-white" />
-          </div>
-          <h3 className="text-2xl font-bold text-gray-800 mb-2 text-center">Rate Your Experience</h3>
+          <h2 id="bk-review-title">Rate your experience</h2>
           <p className="text-gray-600 text-center">
             How was your appointment with{" "}
             <span className="font-semibold text-gray-800">{selectedAppointment?.doctorName}</span>?
@@ -26,6 +30,8 @@ export default function AppointmentReviewDialog({
           {[1, 2, 3, 4, 5].map((star) => (
             <button
               key={star}
+              aria-label={star + " stars"}
+              aria-pressed={reviewData.rating === star}
               onClick={() => setReviewData({ ...reviewData, rating: star })}
               className="transition-transform hover:scale-110"
             >
@@ -41,10 +47,10 @@ export default function AppointmentReviewDialog({
         </div>
 
         <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label htmlFor="bk-review" className="block text-sm font-medium text-gray-700 mb-2">
             Share your experience (optional)
           </label>
-          <textarea
+          <textarea id="bk-review"
             value={reviewData.review}
             onChange={(e) => {
               const reviewText = e.target.value;
@@ -63,6 +69,12 @@ export default function AppointmentReviewDialog({
         </div>
 
         <div className="mb-6">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!reviewData.publishComment}
+              onChange={e => setReviewData({...reviewData, publishComment:e.target.checked})}/>
+            Publish my comment on the doctor’s profile
+          </label>
+          <p className="my-2 text-sm text-gray-600">Ratings are public. Keep medical details and contact information out of public comments.</p>
           <label className="flex items-center space-x-2 cursor-pointer">
             <input
               type="checkbox"
@@ -81,14 +93,14 @@ export default function AppointmentReviewDialog({
               setReviewData({ rating: 0, review: "", anonymous: false });
             }}
             disabled={isLoading}
-            className="flex-1 px-6 py-3 border-2 bg-white border-gray-200 text-gray-700 rounded-xl font-medium hover:bg-gray-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bk-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleSubmitReview}
             disabled={reviewData.rating === 0 || isLoading}
-            className="flex-1 px-6 py-3 bg-gradient-to-r from-yellow-400 to-amber-500 text-white rounded-xl font-medium shadow-lg hover:shadow-yellow-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+            className="bk-btn bk-primary"
           >
             {isLoading ? (
               <>
@@ -100,7 +112,6 @@ export default function AppointmentReviewDialog({
             )}
           </button>
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 }

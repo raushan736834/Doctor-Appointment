@@ -1,83 +1,87 @@
-import { useSearchParams } from "react-router-dom";
+import Shimmer from "../Shimmer/Shimmer";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { invalidateVisits } from "../../query/client";
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@chakra-ui/react";
-import ActionMenu from "./ActionMenu";
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Users, Clock3, CalendarClock } from "lucide-react";
+import { invalidateVisits } from "../../query/client";
+import { useSchedule } from "../../query/schedule";
+import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
+import { cancelAppointmentByDoctor } from "../../constants/Method";
+import { AppointmentStatus, ROLES } from "../../constants/slots";
 import RescheduleModal from "./RescheduleModal";
 import CancelReasonModal from "./CancelReasonModal";
-import { cancelAppointmentByDoctor, markAppointmentAsCompleted } from "../../constants/Method";
-import { useSchedule } from "../../query/schedule";
-import { CalendarX, ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
-import FilterDateComponent from "./FilterDateComponent";
-import OverlayLoader from "../Common/Loader";
-import { AppointmentStatus, ROLES } from "../../constants/slots";
-import { useApiService, useAuthWithAxios } from "../../hooks/useAuthWithAxios";
-import MarkAppointmentCompleteModal from "./MarkAppointmentCompleteModal";
-const tabs = ["Appointment", "Completed", "Rescheduled", "Cancelled"];
+import { Modal, Initials, shift, dateLabel, time } from "./DoctorUI";
+import { useRescheduleWindow, withinWindow } from "./useRescheduleWindow";
+import "./visit-list.css";
 
-const ITEMS_PER_PAGE = 5;
+const tabs = {
+  Scheduled:[AppointmentStatus.BOOKED, AppointmentStatus.RESCHEDULED],
+  Rescheduled:[AppointmentStatus.RESCHEDULED],
+  Completed:[AppointmentStatus.COMPLETED],
+  Cancelled:[AppointmentStatus.CANCELLED],
+};
+const labels={BOOKED:"Booked",RESCHEDULED:"Rescheduled",COMPLETED:"Completed",CANCELLED:"Cancelled",CHECKED_IN:"Checked in",WAITING:"Waiting",CALLED:"Called",IN_CONSULTATION:"In consultation",SKIPPED:"Skipped",NO_SHOW:"No-show",PENDING:"Under review"};
+const fee=v=>v.consultationFees==null?"—":"₹"+v.consultationFees.toLocaleString("en-IN");
+const method=v=>v.paymentType==="CASH"?"Cash at clinic":v.paymentType==="ONLINE"?"Online":v.paymentType||"—";
+function stage(v){
+  if(v.noShow)return "NO_SHOW";
+  if(v.pending)return "PENDING";
+  if(["CANCELLED","COMPLETED"].includes(v.status))return v.status;
+  return v.phase && v.phase!=="SCHEDULED"?v.phase:v.status;
+}
+function Status({v}){
+  return <span className="da-status" data-status={stage(v)}>{labels[stage(v)]||stage(v)}</span>;
+}
+function Range({range,apply,close}){
+  const [from,start]=useState(range.from),[to,end]=useState(range.to);
+  return <Modal name="Date range" close={close}>
+    <h2>Date range</h2>
+    <form className="da-range" onSubmit={e=>{e.preventDefault();if(from&&to&&to>=from)apply({from,to})}}>
+      <label>From<input type="date" required value={from} onChange={e=>start(e.target.value)}/></label>
+      <label>To<input type="date" required min={from} value={to} onChange={e=>end(e.target.value)}/></label>
+      {to<from && <p role="alert">Choose an end date on or after the start date.</p>}
+      <button className="dw-primary" disabled={!from||!to||to<from}>Apply dates</button>
+    </form>
+  </Modal>;
+}
 
 export default function Appointments() {
   const [params] = useSearchParams();
-  const today = params.get("date") || new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
-  const [activeTab, setActiveTab] = useState("Appointment");
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  const [openMenuIndex, setOpenMenuIndex] = useState(null);
-  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
-  const [dateRange, setDateRange] = useState({
-    from: today,
-    to: today,
-  });
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [showMarkCompletedModal, setShowMarkCompletedModal] = useState(false);
-  const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const { user } = useAuthWithAxios();
-  const doctorId = user.doctorId || "";
-
-  const [updating, setIsLoading] = useState(false);
-  const toast = useToast();
-  const [pageSize] = useState(ITEMS_PER_PAGE);
-  const [currentPage, setCurrentPage] = useState(0);
-  const api = useApiService();
-
-  const getStatusesForTab = (tab) => {
-    switch (tab) {
-      case "Appointment":
-        return [AppointmentStatus.BOOKED, AppointmentStatus.RESCHEDULED];
-      case "Rescheduled":
-        return [AppointmentStatus.RESCHEDULED];
-      case "Completed":
-        return [AppointmentStatus.COMPLETED];
-      case "Cancelled":
-        return [AppointmentStatus.CANCELLED];
-      default:
-        return [AppointmentStatus.BOOKED, AppointmentStatus.RESCHEDULED];
-    }
-  };
-
-  const client = useQueryClient();
-  const {
-    todayAppointments,
-    paginationInfo,
-    isLoading: loading,
-    failed,
-    retry,
-  } = useSchedule(
-    doctorId,
-    dateRange.from,
-    dateRange.to,
-    getStatusesForTab(activeTab),
-    currentPage,
-    pageSize,
-  );
-  const isLoading = updating || loading;
-  const handlePageChange = setCurrentPage;
+  const today = new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"});
+  const param=params.get("date");
+  const first=/^\d{4}-\d{2}-\d{2}$/.test(param) && Number.isFinite(Date.parse(param))?param:today;
+  const [dateRange,setDateRange]=useState({from:first,to:first});
+  const [walkInsOnly,setWalkInsOnly]=useState(false);
+  const [activeTab,setActiveTab]=useState("Scheduled");
+  const [showFilterModal,setShowFilterModal]=useState(false);
+  const [detailId,inspect]=useState(null);
+  const [showRescheduleModal,setShowRescheduleModal]=useState(false);
+  const [showCancelModal,setShowCancelModal]=useState(false);
+  const [selectedAppointment,setSelectedAppointment]=useState(null);
+  const [isCancelling,setIsCancelling]=useState(false);
+  const [updating,setIsLoading]=useState(false);
+  const {user}=useAuthWithAxios();
+  const doctorId=user?.doctorId;
+  const toast=useToast(),client=useQueryClient(),api=useApiService();
+  const [currentPage,setCurrentPage]=useState(0);
+  const [pageSize,size]=useState(5);
+  const {todayAppointments:rows,paginationInfo:page,isLoading,failed,retry}=useSchedule(
+    doctorId,dateRange.from,dateRange.to,tabs[activeTab],currentPage,pageSize,walkInsOnly);
+  const detail=rows.find(v=>v.appointmentId===detailId);
+  const allowed=useRescheduleWindow(rows);
+  const single=dateRange.from===dateRange.to;
+  function range(next){
+    setDateRange(next);setCurrentPage(0);setShowFilterModal(false);
+  }
+  function day(date){range({from:date,to:date})}
+  useEffect(()=>{
+    if(!isLoading&&!failed&&page.totalPages<=currentPage&&currentPage>0)setCurrentPage(Math.max(0,page.totalPages-1));
+  },[isLoading,failed,currentPage,page.totalPages]);
   const handleReschedule = (appointment) => {
     setSelectedAppointment(appointment);
     setShowRescheduleModal(true);
-    setOpenMenuIndex(null);
+    inspect(null);
   };
 
   const handleRescheduleSuccess = async (updatedAppointment) => {
@@ -94,7 +98,7 @@ export default function Appointments() {
   const handleCancelAppointment = (appointment) => {
     setSelectedAppointment(appointment);
     setShowCancelModal(true);
-    setOpenMenuIndex(null);
+    inspect(null);
   };
 
   const handleConfirmCancel = async (cancelReason) => {
@@ -134,248 +138,73 @@ export default function Appointments() {
     setSelectedAppointment(null);
   };
 
-  const handleView = (appointment) => {
-    setOpenMenuIndex(null);
-  };
 
-  const markAsCompleted = (appointment) => {
-    setSelectedAppointment(appointment);
-    setShowMarkCompletedModal(true);
-    setOpenMenuIndex(null);
-  };
-
-  const handleCloseMarkCompletedModal = () => {
-    setShowMarkCompletedModal(false);
-    setSelectedAppointment(null);
-  };
-
-  const handleConfirmMarkCompleted = async () => {
-    if (!selectedAppointment) return;
-    await markAppointmentAsCompleted(selectedAppointment, toast, setIsLoading, api, (appointment) => {
-      invalidateVisits(client);
-      setShowMarkCompletedModal(false);
-      setSelectedAppointment(null);
-    });
-  };
-
-  return (
-    <div className="p-6 space-y-6 min-h-screen bg-gradient-to-b from-[#f0f4ff] to-[#ffffff]">
-      {/* Header */}
-      <div className="bg-white rounded-2xl shadow-lg p-6 space-y-4">
-        <h2 className="text-2xl font-bold text-indigo-700">Appointments</h2>
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex gap-2 flex-wrap">
-            {tabs.map((tab) => (
-              <button
-                key={tab}
-                onClick={() => {
-                  setActiveTab(tab);
-                  setCurrentPage(0);
-                }}
-                className={`px-3 py-2 rounded-full text-sm font-medium transition shadow ${
-                  activeTab === tab
-                    ? "bg-gradient-to-r from-indigo-500 to-purple-500 text-white ring-2 ring-indigo-300"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative inline-block">
-            <button
-              onClick={() => setShowFilterModal(!showFilterModal)}
-              className="flex gap-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white ring-2 ring-indigo-300 
-    px-3 py-2 rounded-full text-sm font-medium transition shadow items-center hover:opacity-90 cursor-pointer"
-            >
-              <ListFilter />
-              Filter By Date
-            </button>
-
-            {showFilterModal && (
-              <div className="absolute right-0 mt-2 z-50">
-                <FilterDateComponent
-                  dateRange={dateRange}
-                  onClose={() => setShowFilterModal(false)}
-                  onApply={(range) => {
-                    setDateRange(range);
-                    setCurrentPage(0);
-                  }}
-                />
-              </div>
-            )}
-          </div>
+  const live=detail && !detail.pending && !detail.noShow && ["BOOKED","RESCHEDULED"].includes(detail.status);
+  const running=live && detail.phase==="IN_CONSULTATION";
+  return (<div className="dw-home da-page">
+    <header className="da-line">
+      <div><h1>Appointments</h1><p>{single?dateLabel(dateRange.from,{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"Custom date range"} · India time</p></div>
+      <Link to="/doctor/queue" className="dw-primary"><Users size={17}/>Live queue</Link>
+    </header>
+    <section className="da-panel">
+      <div className="da-line da-tools">
+        <div className="da-buttons">
+          <button className="da-btn" onClick={()=>day(today)}>Today</button>
+          <button className="da-btn" aria-label="Previous day" onClick={()=>day(shift(dateRange.from,-1))}><ChevronLeft/></button>
+          <button className="da-btn da-date" onClick={()=>setShowFilterModal(true)}><CalendarDays/>{dateLabel(dateRange.from)}{!single && " – "+dateLabel(dateRange.to)}</button>
+          <button className="da-btn" aria-label="Next day" onClick={()=>day(shift(dateRange.to,1))}><ChevronRight/></button>
+        </div>
+        <div className="da-buttons">
+          <label><input type="checkbox" checked={walkInsOnly} onChange={e=>{setWalkInsOnly(e.target.checked);setCurrentPage(0)}}/>In-person walk-ins only</label>
+          <button className="da-btn" disabled={isLoading} onClick={()=>retry()}><RefreshCw/>Refresh</button>
         </div>
       </div>
-
-      {!isLoading && paginationInfo.totalElements > 0 && (
-        <div className="hidden md:grid grid-cols-7 gap-2 text-sm font-semibold text-gray-700 px-2 md:px-4 text-center">
-          <div>Patient Name</div>
-          <div>Payment</div>
-          <div>Date</div>
-          <div>Time</div>
-          <div>Status</div>
-          <div>Consultation Fees</div>
-          <div>Action</div>
-        </div>
-      )}
-
-      <div className="space-y-2">
-        {/* loader till the appointment is loading */}
-        {isLoading && <OverlayLoader />}
-
-        {/* If no appointment fo the range */}
-        {failed && (
-          <p role="alert">
-            Unable to refresh appointments. <button onClick={retry}>Retry</button>
-          </p>
-        )}
-        {!failed && !isLoading && paginationInfo.totalElements === 0 && (
-          <div className="p-12 text-center">
-            <div className="bg-gray-50 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
-              <CalendarX className="h-10 w-10 text-gray-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-800 mb-2">No appointments in this period</h3>
-            <p className="text-gray-500 mb-4">
-              Try another date or appointment status.
-            </p>
-          </div>
-        )}
-
-        {!isLoading &&
-          paginationInfo.totalElements > 0 &&
-          todayAppointments
-            .filter((appt) => {
-              switch (activeTab) {
-                case "Appointment":
-                  return appt?.status === "BOOKED" || appt?.status === "RESCHEDULED";
-                case "Completed":
-                  return appt?.status === "COMPLETED";
-                case "Rescheduled":
-                  return appt?.status === "RESCHEDULED";
-                case "Cancelled":
-                  return appt?.status === "CANCELLED";
-                default:
-                  return true;
-              }
-            })
-            .map((appt, idx) => (
-              <div
-                key={idx}
-                className="bg-white rounded-2xl shadow-md hover:shadow-xl hover:scale-[1.01] transition transform p-4 grid grid-cols-1 md:grid-cols-7 gap-2 text-sm text-gray-800 items-center justify-items-center"
-              >
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold md:hidden">Patient: </span>
-                  {appt?.patientName}
-                </div>
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold md:hidden">Payment: </span>
-                  {appt?.paymentType}
-                </div>
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold md:hidden">Date: </span>
-                  {appt?.appointmentDate}
-                </div>
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold md:hidden">Time: </span>
-                  {appt?.appointmentTime}
-                </div>
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold md:hidden">Status: </span>
-                  <span
-                    className={`px-2 py-0.5 inline-flex text-xs leading-5 font-medium rounded-full ${
-                      appt?.status === "BOOKED"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : appt?.status === "COMPLETED"
-                          ? "bg-indigo-100 text-indigo-800"
-                          : appt?.status === "RESCHEDULED"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : "bg-rose-100 text-rose-800"
-                    }`}
-                  >
-                    {appt?.status}
-                  </span>
-                </div>
-                <div className="flex md:block justify-between md:justify-center">
-                  <span className="font-semibold ">₹ </span>
-                  {appt?.consultationFees}
-                </div>
-                <div className="flex md:block justify-center cursor-pointer text-lg hover:text-indigo-600 transition">
-                  <ActionMenu
-                    isOpen={openMenuIndex === idx}
-                    toggle={() => setOpenMenuIndex(openMenuIndex === idx ? null : idx)}
-                    appointment={appt}
-                    onView={handleView}
-                    onReschedule={handleReschedule}
-                    onCancelAppointment={handleCancelAppointment}
-                    markAsCompleted={markAsCompleted}
-                  />
-                </div>
-              </div>
-            ))}
+      <div className="da-tabs" role="group" aria-label="Appointment status">
+        {Object.keys(tabs).map(tab=><button key={tab} aria-pressed={activeTab===tab}
+          onClick={()=>{setActiveTab(tab);setCurrentPage(0)}}>{tab}
+          {tab===activeTab&&!isLoading&&!failed&&<span>{page.totalElements}</span>}</button>)}
       </div>
-
-      {/* Pagination Code */}
-      {paginationInfo.totalPages > 1 && (
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-700">
-              Showing <span className="font-medium">{currentPage * pageSize + 1}</span> to{" "}
-              <span className="font-medium">
-                {Math.min((currentPage + 1) * pageSize, paginationInfo.totalElements)}
-              </span>{" "}
-              of <span className="font-medium">{paginationInfo.totalElements}</span> appointments
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                disabled={paginationInfo.first}
-                onClick={() => handlePageChange(currentPage - 1)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-                  paginationInfo.first
-                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                    : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400"
-                }`}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, paginationInfo.totalPages) }, (_, i) => {
-                  const pageNum = i;
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => handlePageChange(pageNum)}
-                      className={`w-10 h-10 rounded-lg font-medium transition-all ${
-                        currentPage === pageNum
-                          ? "bg-indigo-600 text-white"
-                          : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      {pageNum + 1}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                disabled={paginationInfo.last}
-                onClick={() => handlePageChange(currentPage + 1)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
-                  paginationInfo.last
-                    ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                    : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400"
-                }`}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {!doctorId?<p role="alert">Doctor profile unavailable. Please sign in again.</p>:
+        failed?<p className="da-empty" role="alert">Unable to load appointments. <button onClick={()=>retry()}>Retry</button></p>:
+        isLoading?<Shimmer variant="table" label="Loading appointments…"/>:
+        !rows.length?<div className="da-empty"><CalendarDays/><h2>No appointments in this period</h2>
+          <p>Try another date or appointment status.</p></div>:
+        <>
+          <div className="da-row da-labels"><span>Patient</span><span>Visit time</span><span>Status</span><span>Fee &amp; method</span><span>Details</span></div>
+          {rows.map(v=><button key={v.appointmentId} className="da-row da-visit" disabled={updating} onClick={()=>inspect(v.appointmentId)}>
+            <span className="da-person"><Initials name={v.patientName||"Patient"}/><span><strong>{v.patientName||"Patient"}</strong>
+              <small>{v.inPersonWalkIn?"In-person walk-in":"Clinic visit"}{v.token?" · #"+v.token:""}</small></span></span>
+            <span className="da-when"><strong><Clock3 size={14}/>{time(v.appointmentTime)}</strong><small>{dateLabel(v.appointmentDate)}</small></span>
+            <Status v={v}/>
+            <span className="da-pay"><strong>{fee(v)}</strong><small>{method(v)}</small></span>
+            <span className="da-open">View <ChevronRight size={15}/></span>
+          </button>)}
+        </>}
+      <footer className="da-line">
+        <label>Per page <select value={pageSize} onChange={e=>{size(Number(e.target.value));setCurrentPage(0)}}>
+          {[5,10,20].map(n=><option key={n}>{n}</option>)}</select></label>
+        {page.totalPages>1&&<div className="da-buttons">
+          <button className="da-btn" aria-label="Previous page" disabled={currentPage===0} onClick={()=>setCurrentPage(currentPage-1)}><ChevronLeft/></button>
+          Page {currentPage+1} of {page.totalPages}
+          <button className="da-btn" aria-label="Next page" disabled={currentPage+1>=page.totalPages} onClick={()=>setCurrentPage(currentPage+1)}><ChevronRight/></button>
+        </div>}
+      </footer>
+    </section>
+    {showFilterModal && <Range range={dateRange} close={()=>setShowFilterModal(false)} apply={range}/>}
+    {detail && <Modal className="dw-drawer" name="Appointment details" close={()=>inspect(null)}>
+      <h2>Appointment details</h2>
+      <div className="dw-person"><Initials name={detail.patientName||"Patient"}/><div><strong>{detail.patientName||"Patient"}</strong><br/><Status v={detail}/></div></div>
+      <dl>{[["Date",dateLabel(detail.appointmentDate)],["Time",time(detail.appointmentTime)],["Booking",labels[detail.status]],
+        ["Token",detail.token],["Phone",detail.phone],["Email",detail.patientEmail],["Fee",fee(detail)],["Payment method",method(detail)],["Booking ID",detail.appointmentId]]
+        .filter(([,value])=>value).map(([title,value])=><div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl>
+      <div className="da-actions">
+        {detail.noShow && <Link className="dw-primary" to="/doctor/attendance">Review attendance</Link>}
+        {(running||detail.status==="COMPLETED") && <Link className="dw-primary" to={"/doctor/consultations/"+detail.appointmentId}>{running?"Resume consultation":"View consultation"}</Link>}
+        {live&&!running&&detail.appointmentDate===today && <Link className="dw-primary" to="/doctor/queue" state={{visitId:detail.appointmentId}}>Manage in live queue</Link>}
+        {live&&!running&&allowed(detail)&&<button className="da-btn" onClick={()=>withinWindow(detail)&&handleReschedule(detail)}><CalendarClock/>Reschedule</button>}
+        {live&&!running&&<button className="da-btn da-danger" onClick={()=>handleCancelAppointment(detail)}>Cancel appointment</button>}
+      </div>
+    </Modal>}
       {/* Reschedule Modal */}
       {showRescheduleModal && selectedAppointment && (
         <RescheduleModal
@@ -397,14 +226,6 @@ export default function Appointments() {
         />
       )}
 
-      {showMarkCompletedModal && selectedAppointment && (
-        <MarkAppointmentCompleteModal
-          isOpen={showMarkCompletedModal}
-          onClose={handleCloseMarkCompletedModal}
-          onConfirm={handleConfirmMarkCompleted}
-          appointment={selectedAppointment}
-        />
-      )}
     </div>
   );
 }

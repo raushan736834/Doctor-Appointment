@@ -1,3 +1,6 @@
+import LayoutShimmer, { SidebarShimmer } from "../Shimmer/LayoutShimmer";
+import { NavigationLoading } from "../Shimmer/NavigationLoading";
+import Shimmer from "../Shimmer/Shimmer";
 import { useState, useRef, useEffect } from "react";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -68,7 +71,7 @@ function SearchBox() {
         {!term.trim() ? (
           <p>Search across all records available to your role.</p>
         ) : q !== term.trim() || results.isPending ? (
-          <p>Searching…</p>
+          <Shimmer variant="list" label="Searching…"/>
         ) : results.isError ? (
           <p>Search unavailable. Please try again.</p>
         ) : !Object.keys(results.data || {}).length ? (
@@ -96,6 +99,7 @@ function SearchBox() {
   );
 }
 export default function AdminLayout() {
+  const [loadingNav, setLoadingNav] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -123,7 +127,7 @@ export default function AdminLayout() {
   const route = pages.find(([id]) => location.pathname.split("/")[2] === id);
   if (!scope || permissions.isError)
     return (
-      <div className="p-8">
+      <div className={permissions.isError ? "p-8" : undefined}>
         {permissions.isError ? (
           <>
             <p role="alert">{permissions.error?.status === 403
@@ -135,7 +139,7 @@ export default function AdminLayout() {
             <button onClick={logout}>Sign out</button>
           </>
         ) : (
-          "Opening admin workspace…"
+          <LayoutShimmer label="Opening admin workspace…"/>
         )}
       </div>
     );
@@ -151,14 +155,14 @@ export default function AdminLayout() {
       <div className="hd-admin">
         {open && <button aria-label="Dismiss menu" className="hd-scrim" onClick={() => setOpen(false)} />}
         <aside className={"hd-rail " + (open ? "is-open" : "")}>
-          <AdminSidebar
+          {loadingNav && !open ? <SidebarShimmer /> : <AdminSidebar
             scope={scope}
             close={() => setOpen(false)}
             logout={async () => {
               await logout();
               navigate("/auth/login");
             }}
-          />
+          />}
         </aside>
         <div className="hd-work">
           <header className="hd-top">
@@ -195,7 +199,9 @@ export default function AdminLayout() {
           </header>
           <main className="hd-main" key={location.key}>
             {permitted(scope, route) || !route ? (
-              <Outlet />
+              <NavigationLoading.Provider value={location.pathname.replace(/\/$/, "") === "/admin/dashboard" ? setLoadingNav : null}>
+                <Outlet />
+              </NavigationLoading.Provider>
             ) : (
               <div className="hd-card">
                 Your role does not include this page. <Link to="/admin/dashboard">Return to overview</Link>
